@@ -1,5 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+export const galleryCount: number = JSON.parse(
+  readFileSync(new URL("../src/data/gallery-manifest.json", import.meta.url), "utf8"),
+).count;
+
 const presets: Record<string, { entry: string; variant?: string }> = {
   qwen3: { entry: "qwen3-0-6b", variant: "qwen3" },
   llama: { entry: "llama-3-2-1b" },

@@ -4,6 +4,8 @@ import { normalizeConfig } from "../lib/model";
 
 export const galleryModels = manifest.models;
 export const gallerySnapshot = manifest.snapshotDate;
+export const galleryTechniqueUrls: Readonly<Record<string, string>> =
+  manifest.techniqueUrls;
 export type GalleryEntry = (typeof galleryModels)[number];
 const configs = import.meta.glob<RawConfig>("./gallery/*.json", {
   import: "default",

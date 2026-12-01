@@ -1,4 +1,9 @@
-import { galleryModels, loadGalleryModel, type GalleryEntry } from "./gallery";
+import {
+  galleryModels,
+  galleryTechniqueUrls,
+  loadGalleryModel,
+  type GalleryEntry,
+} from "./gallery";
 import { presets } from "./presets";
 import { normalizeConfig, type ModelConfig } from "../lib/model";
 
@@ -23,6 +28,10 @@ export interface LibraryEntry {
   id: string;
   name: string;
   company: string;
+  releaseDate: string;
+  factSheetUrl: string;
+  technicalSummary: string;
+  techniques: { name: string; url: string }[];
   attention: string;
   decoder: string;
   layerMix: string;
@@ -38,6 +47,13 @@ function createLibrary(): LibraryEntry[] {
     id: entry.id,
     name: entry.name,
     company: entry.company,
+    releaseDate: entry.releaseDate,
+    factSheetUrl: entry.factSheetUrl,
+    technicalSummary: entry.technicalSummary,
+    techniques: entry.techniques.map((name) => ({
+      name,
+      url: galleryTechniqueUrls[name],
+    })),
     attention: entry.attention,
     decoder: entry.decoder,
     layerMix: entry.layerMix,
@@ -148,6 +164,8 @@ export function matchesLibraryQuery(
     entry.company,
     entry.attention,
     entry.layerMix,
+    entry.technicalSummary,
+    ...entry.techniques.map((technique) => technique.name),
     entry.decoder,
     entry.modelType,
     ...entry.aliases.filter((alias) => alias !== entry.id),

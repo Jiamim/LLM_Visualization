@@ -9,6 +9,8 @@ export type Mixer =
   | "kda"
   | "lightning"
   | "mamba"
+  | "mamba3"
+  | "difftpa"
   | "conv"
   | "mlstm"
   | "ffn"
@@ -36,6 +38,9 @@ export interface CatalogLayer {
   label: string;
   source: number;
   repeats: number;
+  // Present when only a middle stack is unrolled. Indices in the UI are calls.
+  weightLayer?: number;
+  pass?: number;
 }
 export interface CatalogConfig {
   type: string;
@@ -49,6 +54,7 @@ export interface CatalogConfig {
   ropeDim: number;
   hc: number;
   loops: number;
+  distinctLayers: number;
   recurrent: {
     heads: number;
     keyDim: number;
@@ -77,6 +83,21 @@ export interface CatalogConfig {
 const rec = (v: unknown): v is RawConfig =>
   v !== null && typeof v === "object" && !Array.isArray(v);
 export const CATALOG_TYPES = new Set([
+  "alice_ai",
+  "beam",
+  "domynedge",
+  "dory",
+  "ernie5_5_moe",
+  "flint",
+  "gigachat4",
+  "grug_moe",
+  "hy_v4_flash",
+  "inkling2",
+  "inkling2_loop_text",
+  "lfm3",
+  "mistral_large4_text",
+  "olala",
+  "pro_v",
   "kolibri1",
   "gpt2",
   "olmo2",
@@ -198,6 +219,78 @@ export function catalogText(raw: RawConfig): {
       ...(raw.moe as RawConfig),
       moe_intermediate_size: (raw.moe as RawConfig).expert_hidden_dim,
     };
+  if (type === "dory") {
+    // The released config counts one attention and one MLP as two layers.
+    const schedule = c.layer_types;
+    const sections = [
+      c.n_input_layers,
+      c.n_recurrent_layers,
+      c.n_output_layers,
+    ];
+    if (
+      !Array.isArray(schedule) ||
+      schedule.length !== c.num_hidden_layers ||
+      !sections.every(
+        (v) =>
+          typeof v === "number" &&
+          Number.isSafeInteger(v) &&
+          v > 0 &&
+          v % 2 === 0,
+      ) ||
+      sections.reduce<number>((sum, v) => sum + Number(v), 0) !==
+        schedule.length ||
+      !schedule.every((t, i) =>
+        i % 2
+          ? t === "mlp"
+          : ["sliding_attention", "full_attention"].includes(t),
+      )
+    )
+      throw new Error("Dory 的 attention / MLP 层序列与循环分区不一致。");
+    const start = Number(c.n_input_layers) / 2;
+    c = {
+      ...c,
+      layer_types: schedule.filter((_, i) => i % 2 === 0),
+      num_hidden_layers: schedule.length / 2,
+      loop_config: {
+        core_start: start,
+        core_end: start + Number(c.n_recurrent_layers) / 2,
+        num_passes: c.n_recurrent_loops,
+      },
+    };
+  }
+  if (type === "olala") {
+    const pattern = c.layers_config;
+    const noiseHeads =
+      Number(c.num_attention_heads) - Number(c.num_signal_heads_diff);
+    if (
+      typeof pattern !== "string" ||
+      pattern.length !== c.num_hidden_layers ||
+      /[^MV]/.test(pattern) ||
+      !Number.isSafeInteger(noiseHeads) ||
+      noiseHeads <= 0
+    )
+      throw new Error("未支持的 Olala mixer 序列或差分头配置。");
+    c = {
+      ...c,
+      num_key_value_heads: noiseHeads,
+      hidden_act: "relu2",
+      moe_intermediate_size: c.moe_routed_intermediate_size,
+      moe_latent_size: c.moe_routed_input_dim,
+      shared_expert_intermediate_size: c.moe_shared_intermediate_size,
+      rms_norm_eps: c.norm_epsilon,
+    };
+  }
+  if (type === "grug_moe")
+    c = {
+      ...c,
+      global_attn_every_n_layers: c.global_every,
+      moe_latent_size: c.latent_dim,
+      swa_num_key_value_heads: c.local_kv_heads,
+      num_key_value_heads: c.global_kv_heads,
+      shared_expert_intermediate_size:
+        Number(c.shared_expert_intermediate_size) *
+        Number(c.num_shared_experts),
+    };
   return { text: c, type };
 }
 export function normalizeCatalog(raw: RawConfig): ModelConfig {
@@ -210,7 +303,8 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
         (a) =>
           typeof a === "string" &&
           (/ForCausalLM$|ForConditionalGeneration$|Model$/.test(a) ||
-            a === "NemotronH_Omni_Reasoning_V3"),
+            a === "NemotronH_Omni_Reasoning_V3" ||
+            (type === "pro_v" && a === "LongcatCausalLM")),
       ))
   )
     throw new Error(
@@ -249,6 +343,7 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
     "deepseek_sparse_attention",
     "hybrid",
     "window_attention",
+    ...(type === "mistral_large4_text" ? ["indexed_attention"] : []),
   ]);
   if (
     c.layer_types != null &&
@@ -306,7 +401,7 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
       "num_layers",
     ]);
   if (baseLayers > 512) throw new Error("最多支持 512 个声明层/块。");
-  const isLongcat = type === "longcat_flash",
+  const isLongcat = type === "longcat_flash" || type === "pro_v",
     layers = baseLayers;
   const heads = n(
       ["num_attention_heads", "n_head", "n_heads", "num_heads"],
@@ -484,7 +579,7 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
     ) ||
     flag("use_dsa");
   const globalLayerIds = arr("gqa_layers");
-  const profiles: CatalogLayer[] = Array.from({ length: layers }, (_, i) => {
+  let profiles: CatalogLayer[] = Array.from({ length: layers }, (_, i) => {
     let kind: Mixer = mla ? (anySparse ? "dsa" : "mla") : "attention";
     let sliding =
       types[i] === "sliding_attention" || types[i] === "hybrid_sliding";
@@ -511,8 +606,27 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
       sliding = false;
     } else if (types[i] === "conv") kind = "conv";
     else if (types[i] === "mamba") kind = "mamba";
-    else if (types[i] === "linear_attention") kind = "delta";
+    else if (types[i] === "linear_attention")
+      kind = type === "alice_ai" ? "kda" : "delta";
     else if (kdaIds.length && kdaIds.includes(i)) kind = "kda";
+    else if (
+      rec(c.dsa_config) &&
+      Array.isArray(c.dsa_config.dsa_layers) &&
+      c.dsa_config.dsa_layers.includes(i + 1)
+    )
+      kind = "dsa";
+    else if (type === "gigachat4")
+      kind = arr("full_attention_layers").includes(i)
+        ? arr("dense_attention_layers").includes(i)
+          ? "mla"
+          : "dsa"
+        : "delta";
+    else if (type === "mistral_large4_text" || type === "pro_v") kind = "dsa";
+    else if (type === "hy_v4_flash") kind = sliding ? "mla" : "dsa";
+    else if (type === "ernie5_5_moe")
+      kind = Number(arr("compress_ratios")[i]) > 0 ? "csa" : "dsa";
+    else if (type === "olala")
+      kind = String(c.layers_config)[i] === "M" ? "mamba3" : "difftpa";
     else if (type === "qwen3_next" && !types.length)
       kind =
         (i + 1) % num("full_attention_interval", 4) ? "delta" : "attention";
@@ -563,6 +677,16 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
       dim = n(["swa_head_dim", "head_dim_sliding_attention"], dim);
       vDim = n("swa_v_head_dim", vDim);
     }
+    if (type === "domynedge") {
+      dim = Number(arr("head_sizes")[i]);
+      vDim = dim;
+    }
+    if (type === "ernie5_5_moe" && kind === "dsa") {
+      localHeads = n("hybrid_mla_num_attention_heads");
+      localKv = n("hybrid_mla_num_key_value_heads");
+      dim = n("hybrid_mla_qk_nope_head_dim") + n("hybrid_mla_qk_rope_head_dim");
+      vDim = n("hybrid_mla_v_head_dim");
+    }
     if (
       rec(c.attention_other_setting) &&
       c.attention_other_setting.attention_type === types[i]
@@ -584,6 +708,7 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
     const moe = pattern
       ? pattern[i] === "E"
       : experts > 0 &&
+        !(type === "flint" && arr("mlp_only_layers").includes(i)) &&
         (moeIds
           ? moeIds.includes(i)
           : mlpTypes.length
@@ -608,6 +733,11 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
         pattern !== null ||
         flag("mla_use_nope", "use_mla_nope") ||
         c.use_rope === false ||
+        arr("no_rope_layer_indices").includes(i) ||
+        arr("position_layers")[i] === "nope" ||
+        (type === "mistral_large4_text" && arr("no_rope_layers")[i] === 0) ||
+        (["beam", "grug_moe"].includes(type) && !sliding) ||
+        type === "olala" ||
         (["cohere2", "cohere2_moe"].includes(type) && !sliding) ||
         ropeArray[i] === 0 ||
         (type === "llama4_text" && arr("no_rope_layers")[i] === 0) ||
@@ -623,12 +753,31 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
         "gated_mla",
         "elementwise_attn_output_gate",
         "attention_output_gate",
+        "gated_attention",
+        "use_gated_attn",
       ) ||
+      [
+        "beam",
+        "grug_moe",
+        "dory",
+        "lfm3",
+        "inkling2",
+        "inkling2_loop_text",
+        "alice_ai",
+        "olala",
+      ].includes(type) ||
+      (type === "bailing_hybrid" &&
+        !!c.gated_attention_proj_granularity_type) ||
       type.startsWith("qwen3_5") ||
       type === "qwen3_next" ||
       type.startsWith("muse_");
-    const ratio = Number(arr("compress_ratios")[i]) || 0;
+    const ratio = Math.max(0, Number(arr("compress_ratios")[i]) || 0);
     let source = i;
+    if (type === "mistral_large4_text") {
+      source = Number(arr("kv_source_layers")[i]);
+      if (!Number.isSafeInteger(source) || source < 0 || source > i)
+        throw new Error("kv_source_layers 的来源层不合法。");
+    }
     if (
       ["gemma4_text", "gemma4_unified_text"].includes(type) &&
       i >= layers - num("num_kv_shared_layers", 0)
@@ -680,20 +829,70 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
             : localHeads === localKv
               ? "MHA"
               : "GQA"
-          : kind.toUpperCase(),
+          : kind === "difftpa"
+            ? "DiffTPA"
+            : kind === "mamba3"
+              ? "Mamba-3"
+              : type === "ernie5_5_moe" && kind === "csa"
+                ? "HCA"
+                : kind.toUpperCase(),
       source,
       repeats: isLongcat ? 2 : 1,
     };
   });
+  const loop = c.loop_config;
+  if (
+    rec(loop) &&
+    ["dory", "inkling2_loop_text", "glm_moe_dsa"].includes(type)
+  ) {
+    const start = Number(loop.core_start),
+      end = Number(loop.core_end),
+      passes = Number(loop.num_passes);
+    const secondWindow = Number(loop.second_pass_window ?? 0);
+    if (
+      ![start, end, passes, secondWindow].every(Number.isSafeInteger) ||
+      start < 0 ||
+      start >= end ||
+      end > layers ||
+      passes < 1 ||
+      passes > 32 ||
+      secondWindow < 0 ||
+      layers + (passes - 1) * (end - start) > 4096
+    )
+      throw new Error("局部循环的层范围或执行次数不合法。");
+    const core = profiles.slice(start, end);
+    const calls = [
+      ...profiles.slice(0, start),
+      ...Array.from({ length: passes }, (_, pass) =>
+        core.map((p) => ({
+          ...p,
+          pass,
+          window: pass > 0 && secondWindow ? secondWindow : p.window,
+        })),
+      ).flat(),
+      ...profiles.slice(end),
+    ];
+    profiles = calls.map((p, index) => ({
+      ...p,
+      weightLayer: p.index,
+      index,
+      source: index,
+    }));
+  }
   const loops = n(["total_ut_steps", "num_loops"], 1),
     hc = n(["hc_mult", "mhc_expansion_rate", "hc_count"], 1),
-    mtp = n(["num_nextn_predict_layers", "mtp_num_hidden_layers"], 0, 0);
+    mtp = n(
+      ["num_nextn_predict_layers", "mtp_num_hidden_layers", "mtp_num_layers"],
+      rec(raw.mtp_config) ? Number(raw.mtp_config.num_hidden_layers) || 0 : 0,
+      0,
+    );
   if (loops > 32 || loops * layers > 4096)
     throw new Error("主干循环超出可视化上限：最多 32 轮、4096 次层调用。");
   const qkNorm =
     type === "olmo2" || type === "olmo3" || type === "minimax_m2"
       ? "projection"
-      : flag("use_qk_norm", "qk_norm") ||
+      : flag("use_qk_norm", "qk_norm", "qk_layernorm") ||
+          ["beam", "lfm3", "flint"].includes(type) ||
           [
             "qwen3_moe",
             "minimax_m2",
@@ -716,10 +915,18 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
       ? "post"
       : type.startsWith("cohere2")
         ? "parallel"
-        : type.startsWith("gemma") || type === "muse_glimmer_text"
+        : type.startsWith("gemma") ||
+            ["muse_glimmer_text", "beam", "domynedge", "gigachat4"].includes(
+              type,
+            ) ||
+            flag("use_sandwich_norm")
           ? "sandwich"
           : hc > 1 ||
               isLongcat ||
+              c.farskip ||
+              c.block_attn_res_block_size ||
+              c.n_layers_per_attn_res_block ||
+              ["olala", "dory"].includes(type) ||
               c.attn_res_block_size ||
               type.startsWith("muse_")
             ? "special"
@@ -750,9 +957,51 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
     "qwen3_5_moe_text",
   ];
   const mediaKeys = Object.keys(raw).filter(
-    (k) => /vision|audio|video/.test(k) && rec(raw[k]),
+    (k) => /vision|visual|audio|video/.test(k) && rec(raw[k]),
   );
   const extras: string[] = [];
+  if (profiles.length !== layers)
+    extras.push(
+      `${layers} 组独立层权重，按顺序展开为 ${profiles.length} 次块调用；重复调用共享权重，各次调用的缓存分别估算。`,
+    );
+  if (type === "glm_moe_dsa" && rec(loop))
+    extras.push(
+      "中间层第二轮复用首轮的稀疏选择，并维护 128-token 局部窗口；参考宽度来自 GLM-5。",
+    );
+  if (type === "inkling2" || type === "inkling2_loop_text")
+    extras.push(
+      "位置由可学习的相对偏置表示，含 AttnRes 与短卷积；缓存小计仅包含主干 K/V。",
+    );
+  if (c.farskip)
+    extras.push(
+      "FarSkip 将块输入直接送入专家，路由分支与后续注意力可重叠；图中显示逻辑接口。",
+    );
+  if (type === "grug_moe")
+    extras.push(
+      "K、attention 输出与 MoE 输出包含短卷积；估算仅含主干注意力缓存。",
+    );
+  if (type === "olala")
+    extras.push(
+      "GeoNorm 残差；Mamba-3 估算 FP32 SSM 主状态，DiffTPA 按发布实现缓存展开的 K/V。",
+    );
+  if (type === "dory")
+    extras.push(
+      "每一轮共享块都接收输入栈的输出，缓存按轮独立。块内使用 nGPT 的归一化残差更新。",
+    );
+  if (type === "inkling2_loop_text")
+    extras.push("三轮共享块均从前缀输出开始，后两轮还接收上一轮的门控消息。");
+  if (type === "pro_v")
+    extras.push(
+      "LSA 在相邻两个注意力子层间复用选择结果；路由候选包含 identity 专家，ngram 表未计入参数。",
+    );
+  if (type === "ernie5_5_moe")
+    extras.push(
+      "HCA 与 MLA/DSA 混合；VHA、双路专家路由与 ECHO 预测的附加开销未计入。",
+    );
+  if (raw.dfly_num_hidden_layers)
+    extras.push(
+      `DFly2 草稿模型含 ${raw.dfly_num_hidden_layers} 层，复用主干缓存；此处仅统计主干。`,
+    );
   if (c.attn_res_block_size)
     extras.push(
       `Attention Residual 分块 ${c.attn_res_block_size}；残差权重需运行时计算。`,
@@ -806,6 +1055,7 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
     ropeDim,
     hc,
     loops,
+    distinctLayers: layers,
     recurrent,
     activation: String(
       c.mlp_hidden_act ??
@@ -814,7 +1064,7 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
         c.activation_function ??
         "silu",
     ),
-    gatedMlp: type !== "gpt2" && type !== "nemotron_h",
+    gatedMlp: !["gpt2", "nemotron_h", "olala"].includes(type),
     attentionBias: flag("attention_bias", "use_qkv_bias") || type === "gpt2",
     mlpBias: flag("mlp_bias") || type === "gpt2" || type === "gpt_oss",
     routerBias: type === "gpt_oss",
@@ -843,6 +1093,7 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
       mtp > 0,
     partialCache:
       special ||
+      type === "grug_moe" ||
       mtp > 0 ||
       anySparse ||
       profiles.some((p) => p.kind === "dsa"),
@@ -857,7 +1108,7 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
     ),
     hidden: h,
     intermediate,
-    layers,
+    layers: profiles.length,
     heads,
     kvHeads: kv,
     headDim: baseD,
@@ -957,10 +1208,24 @@ export function catalogLayerParams(m: ModelConfig, p: CatalogLayer) {
   } else if (["mla", "dsa"].includes(p.kind) && a.kvRank) {
     attention =
       (a.qRank ? h * a.qRank + a.qRank + a.qRank * query : h * query) +
-      h * (a.kvRank + a.ropeDim) +
-      a.kvRank +
+      (p.source === p.index ? h * (a.kvRank + a.ropeDim) + a.kvRank : 0) +
       a.kvRank * p.heads * (p.headDim - a.ropeDim + p.valueDim) +
       p.heads * p.valueDim * h;
+  } else if (p.kind === "difftpa") {
+    const signalWidth = Number(a.text.num_signal_heads_diff) * p.valueDim;
+    const factors = 2 * Number(a.text.tpa_rank) * (p.kvHeads + p.headDim);
+    attention = h * (query + factors + p.kvHeads + 2 * signalWidth);
+  } else if (p.kind === "mamba3") {
+    const inner = 2 * h,
+      heads = inner / Number(a.text.mamba_headdim);
+    const state = Number(a.text.mamba_d_state),
+      rank = Number(a.text.mamba_mimo_dim);
+    const dynamic =
+      2 * Number(a.text.mamba_ngroups) * state * rank + Math.floor(state / 4);
+    attention =
+      h * (3 * inner + 3 * heads + dynamic) +
+      3 * inner * rank +
+      2 * heads * state * rank;
   } else if (p.kind === "csa") {
     const rank = Number(a.text.q_lora_rank) || 0,
       groups = Number(a.text.o_groups) || 1,
@@ -1071,12 +1336,16 @@ export function catalogLayerParams(m: ModelConfig, p: CatalogLayer) {
       attention * p.repeats +
       mlp +
       norm +
-      (a.type === "longcat_flash" ? 6 * h * p.intermediate + 2 * h : 0),
+      (p.repeats === 2 ? 6 * h * p.intermediate + 2 * h : 0),
   };
 }
 export function catalogParameters(m: ModelConfig) {
   const a = m.catalog!,
     perLayer = a.profiles.map((p) => catalogLayerParams(m, p)),
+    backbone = perLayer.reduce(
+      (sum, p, i) => sum + (a.profiles[i].pass ? 0 : p.total),
+      0,
+    ),
     embedding = m.vocab * m.hidden,
     lmHead = a.head ? embedding : 0,
     position = a.type === "gpt2" ? (m.maxPosition ?? 0) * m.hidden : 0,
@@ -1084,7 +1353,7 @@ export function catalogParameters(m: ModelConfig) {
       embedding +
       position +
       (a.tied ? 0 : lmHead) +
-      perLayer.reduce((sum, p) => sum + p.total, 0) +
+      backbone +
       m.hidden * (a.type === "gpt2" ? 2 : 1);
   if (!Number.isSafeInteger(total))
     throw new Error("结构参数规模超过安全整数。");
@@ -1103,6 +1372,7 @@ export function catalogParameters(m: ModelConfig) {
     lmHead,
     total,
     perLayer,
+    backbone,
     position,
     partial: a.partialParams,
   };
@@ -1116,7 +1386,10 @@ export function catalogState(
     total = s.past + s.sequence,
     length = p.window ? Math.min(total, p.window) : total,
     base = { dtype: s.dtype } as const;
-  if (["attention", "dsa"].includes(p.kind) && !a.kvRank)
+  if (
+    (["attention", "dsa"].includes(p.kind) && !a.kvRank) ||
+    p.kind === "difftpa"
+  )
     return [
       {
         ...base,
@@ -1136,7 +1409,7 @@ export function catalogState(
       {
         ...base,
         name: "compressed_KV",
-        shape: [s.batch, total, a.kvRank],
+        shape: [s.batch, length, a.kvRank],
         symbols: ["B", "T", "Rkv"],
         note: "MLA 吸收投影的潜在缓存表示；朴素后端可能保留展开 K/V。",
       },
@@ -1145,7 +1418,7 @@ export function catalogState(
             {
               ...base,
               name: "rotary_key",
-              shape: [s.batch, total, a.ropeDim],
+              shape: [s.batch, length, a.ropeDim],
               symbols: ["B", "T", "Dr"],
             },
           ]
@@ -1213,6 +1486,23 @@ export function catalogState(
       },
     ];
   const r = a.recurrent;
+  if (p.kind === "mamba3") {
+    const width = Number(a.text.mamba_headdim);
+    return [
+      {
+        name: "ssm_state",
+        dtype: "float32",
+        shape: [
+          s.batch,
+          (2 * m.hidden) / width,
+          width,
+          Number(a.text.mamba_d_state),
+        ],
+        symbols: ["B", "Nstate", "Dv", "Dstate"],
+        note: "Mamba-3 的 FP32 主状态；不含相位与梯形更新的辅助状态。",
+      },
+    ];
+  }
   if (p.kind === "mamba" && r)
     return [
       {
@@ -1292,7 +1582,7 @@ export function catalogMemory(m: ModelConfig, s: Scenario) {
   const size = s.dtype === "float32" ? 4 : 2,
     a = m.catalog!;
   let kvCache = 0;
-  for (const p of a.profiles)
+  for (const p of a.profiles.filter((p) => p.source === p.index))
     for (const state of catalogState(m, s, p))
       kvCache +=
         state.shape.reduce((a, b) => a * b, 1) *
@@ -1315,7 +1605,7 @@ export function catalogAttentionParts(m: ModelConfig, p: CatalogLayer) {
   let query: number, kv: number;
   if (a.kvRank) {
     query = a.qRank ? h * a.qRank + a.qRank + a.qRank * q : h * q;
-    kv = h * (a.kvRank + a.ropeDim) + a.kvRank;
+    kv = p.source === p.index ? h * (a.kvRank + a.ropeDim) + a.kvRank : 0;
   } else {
     const k = p.kvHeads * p.headDim,
       v = p.kvHeads * p.valueDim;

@@ -1,13 +1,49 @@
 {
-  "snapshotDate": "2026-10-17",
+  "snapshotDate": "2026-12-01",
   "source": "https://sebastianraschka.com/llm-architecture-gallery/",
-  "count": 111,
+  "count": 135,
+  "techniqueUrls": {
+    "RMSNorm": "https://sebastianraschka.com/llms-from-scratch/ch04/09_rmsnorm/",
+    "Hybrid Attention": "https://sebastianraschka.com/llm-architecture-gallery/hybrid-attention/",
+    "MLA": "https://sebastianraschka.com/llm-architecture-gallery/mla/",
+    "DSA": "https://sebastianraschka.com/llm-architecture-gallery/deepseek-sparse-attention/",
+    "Gated Attention": "https://sebastianraschka.com/llm-architecture-gallery/gated-attention/",
+    "MoE": "https://sebastianraschka.com/llm-architecture-gallery/moe/",
+    "MTP": "https://sebastianraschka.com/llm-architecture-gallery/mtp/",
+    "Looped Transformer": "https://sebastianraschka.com/llm-architecture-gallery/looped-depth-sharing/",
+    "IndexShare": "https://sebastianraschka.com/llm-architecture-gallery/indexshare/",
+    "SWA": "https://sebastianraschka.com/llm-architecture-gallery/swa/",
+    "Gated Residuals": "https://sebastianraschka.com/llm-architecture-gallery/gated-residuals/",
+    "Attention Residuals": "https://sebastianraschka.com/llm-architecture-gallery/attention-residuals/",
+    "GQA": "https://sebastianraschka.com/llm-architecture-gallery/gqa/",
+    "ShortConv": "https://sebastianraschka.com/llm-architecture-gallery/shortconv/",
+    "LatentMoE": "https://sebastianraschka.com/llm-architecture-gallery/latent-moe/",
+    "QK-Norm": "https://sebastianraschka.com/llm-architecture-gallery/qk-norm/",
+    "NoPE": "https://sebastianraschka.com/llm-architecture-gallery/nope/",
+    "RoPE": "https://magazine.sebastianraschka.com/p/understanding-positional-embeddings",
+    "SiLU": "https://sebastianraschka.com/llms-from-scratch/ch04/11_silu/",
+    "CSA/HCA": "https://sebastianraschka.com/llm-architecture-gallery/csa-hca/",
+    "mHC": "https://sebastianraschka.com/llm-architecture-gallery/mhc/",
+    "KV Sharing": "https://sebastianraschka.com/llm-architecture-gallery/kv-sharing/",
+    "Qwen Sparse Attention": "https://sebastianraschka.com/llm-architecture-gallery/qwen-sparse-attention/",
+    "PLE": "https://sebastianraschka.com/llm-architecture-gallery/per-layer-embeddings/",
+    "Attention Budgeting": "https://sebastianraschka.com/llm-architecture-gallery/attention-budgeting/",
+    "PolyNorm": "https://sebastianraschka.com/llm-architecture-gallery/polynorm/",
+    "CCA": "https://sebastianraschka.com/llm-architecture-gallery/compressed-convolutional-attention/",
+    "MHA": "https://sebastianraschka.com/llm-architecture-gallery/mha/"
+  },
   "models": [
     {
       "id": "gpt-2-xl-1-5b",
       "name": "GPT-2 XL (1.5B)",
       "company": "OpenAI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-gpt-2-xl-1-5b",
+      "releaseDate": "2019-11-05",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/gpt-2-xl-1-5b/",
+      "techniques": [
+        "MHA"
+      ],
+      "technicalSummary": "完整多头注意力搭配可学习的绝对位置嵌入，前馈层使用 GELU。",
       "configUrls": [
         "https://huggingface.co/openai-community/gpt2-xl/blob/main/config.json"
       ],
@@ -34,6 +70,14 @@
       "name": "Llama 3 (8B)",
       "company": "Meta",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-llama-3-8b",
+      "releaseDate": "2024-04-18",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/llama-3-8b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "RoPE"
+      ],
+      "technicalSummary": "每层先做归一化再进入注意力或前馈子层。32 个查询头共享 8 组 KV，并用 RoPE 编码位置。",
       "configUrls": [
         "https://huggingface.co/meta-llama/Meta-Llama-3-8B/blob/main/config.json"
       ],
@@ -65,6 +109,14 @@
       "name": "Llama 3.2 (1B)",
       "company": "Meta",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-llama-3-2-1b",
+      "releaseDate": "2024-09-25",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/llama-3-2-1b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "RoPE"
+      ],
+      "technicalSummary": "16 层解码器采用分组查询注意力（GQA），每 4 个查询头共享一组 KV。",
       "configUrls": [],
       "primaryLinks": [
         {
@@ -75,7 +127,7 @@
       "attention": "GQA",
       "decoder": "Dense",
       "layerMix": "16 GQA",
-      "context": "128,000",
+      "context": "131,072",
       "scale": "1B parameters",
       "repo": "unsloth/Llama-3.2-1B-Instruct",
       "error": null,
@@ -90,6 +142,15 @@
       "name": "OLMo 2 (7B)",
       "company": "Ai2",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-olmo-2-7b",
+      "releaseDate": "2024-11-25",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/olmo-2-7b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "MHA",
+        "RoPE"
+      ],
+      "technicalSummary": "多头注意力先对 Q、K 归一化。子层输出经过归一化后再加回残差。",
       "configUrls": [
         "https://huggingface.co/allenai/OLMo-2-1124-7B-Instruct/blob/main/config.json"
       ],
@@ -116,6 +177,16 @@
       "name": "DeepSeek V3 (671B)",
       "company": "DeepSeek",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-deepseek-v3",
+      "releaseDate": "2024-12-26",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/deepseek-v3/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "MoE",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "MLA 压缩 KV 缓存。前几层使用稠密前馈，后续层结合路由专家与共享专家，并训练单步 MTP。",
       "configUrls": [
         "https://huggingface.co/deepseek-ai/DeepSeek-V3/blob/main/config.json"
       ],
@@ -142,6 +213,16 @@
       "name": "DeepSeek R1 (671B)",
       "company": "DeepSeek",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-deepseek-r1",
+      "releaseDate": "2025-01-20",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/deepseek-r1/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "MoE",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "沿用 MLA、共享专家和单步 MTP 主干，主要变化来自面向推理的训练方式。",
       "configUrls": [
         "https://huggingface.co/deepseek-ai/DeepSeek-R1/blob/main/config.json"
       ],
@@ -168,6 +249,16 @@
       "name": "Gemma 3 (27B)",
       "company": "Google",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-gemma-3-27b",
+      "releaseDate": "2025-03-11",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/gemma-3-27b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "GQA",
+        "SWA",
+        "RoPE"
+      ],
+      "technicalSummary": "每 5 层局部注意力搭配 1 层全局注意力，Q、K 均做归一化，词表约 26.2 万项。",
       "configUrls": [
         "https://huggingface.co/google/gemma-3-27b-it/blob/main/config.json"
       ],
@@ -184,7 +275,7 @@
       "attention": "GQA with QK-Norm and 5:1 sliding-window/global attention",
       "decoder": "Dense",
       "layerMix": "52 sliding-window + 10 global",
-      "context": "128,000",
+      "context": "131,072",
       "scale": "27B parameters",
       "repo": "unsloth/gemma-3-27b-it",
       "error": null,
@@ -199,6 +290,14 @@
       "name": "Mistral Small 3.1 (24B)",
       "company": "Mistral AI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-mistral-small-3-1-24b",
+      "releaseDate": "2025-03-18",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/mistral-small-3-1-24b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "RoPE"
+      ],
+      "technicalSummary": "40 层稠密解码器中，32 个查询头共用 8 组 KV，以减少解码缓存。",
       "configUrls": [
         "https://huggingface.co/mistralai/Mistral-Small-3.1-24B-Base-2503/blob/main/config.json"
       ],
@@ -208,10 +307,10 @@
           "url": "https://mistral.ai/news/mistral-small-3-1"
         }
       ],
-      "attention": "Standard GQA",
+      "attention": "GQA with 32 query heads and 8 KV heads",
       "decoder": "Dense",
       "layerMix": "40 GQA",
-      "context": "128,000",
+      "context": "131,072",
       "scale": "24B parameters",
       "repo": "mistralai/Mistral-Small-3.1-24B-Base-2503",
       "revision": "ba6496e3dce1d0bdc93848804b1d4b9d5f3c57bc",
@@ -225,6 +324,16 @@
       "name": "Llama 4 Maverick (400B)",
       "company": "Meta",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-llama-4-maverick",
+      "releaseDate": "2025-04-05",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/llama-4-maverick/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "MoE",
+        "RoPE",
+        "NoPE"
+      ],
+      "technicalSummary": "稠密层与专家层交替。分块注意力使用 RoPE，全局注意力采用 NoPE。",
       "configUrls": [
         "https://huggingface.co/meta-llama/Llama-4-Maverick-17B-128E-Instruct/blob/main/config.json"
       ],
@@ -234,7 +343,7 @@
           "url": "https://ai.meta.com/blog/llama-4-multimodal-intelligence/"
         }
       ],
-      "attention": "GQA",
+      "attention": "GQA with RoPE in chunked layers and NoPE in full-attention layers",
       "decoder": "Sparse MoE",
       "layerMix": "36 chunked + 12 full GQA",
       "context": "1,000,000",
@@ -252,6 +361,14 @@
       "name": "Qwen3 (0.6B)",
       "company": "Alibaba Cloud",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-qwen3-0-6b",
+      "releaseDate": "2025-04-28",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-0-6b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "RoPE"
+      ],
+      "technicalSummary": "28 层稠密解码器使用 GQA，16 个查询头共用 8 组 KV。",
       "configUrls": [
         "https://huggingface.co/Qwen/Qwen3-0.6B-Base/blob/main/config.json"
       ],
@@ -273,6 +390,16 @@
       "name": "Qwen3 (235B-A22B)",
       "company": "Alibaba Cloud",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-qwen3-235b-a22b",
+      "releaseDate": "2025-04-28",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-235b-a22b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "GQA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "每个 token 从 128 个专家中选择 8 个，所有专家均参与路由。注意力结合 GQA 与 QK-Norm。",
       "configUrls": [
         "https://huggingface.co/Qwen/Qwen3-235B-A22B/blob/main/config.json"
       ],
@@ -289,7 +416,7 @@
       "attention": "GQA with QK-Norm",
       "decoder": "Sparse MoE",
       "layerMix": "94 GQA",
-      "context": "128,000",
+      "context": "32,768 native (131,072 with YaRN)",
       "scale": "235B total, 22B active (9.4% active)",
       "repo": "Qwen/Qwen3-235B-A22B",
       "revision": "8efa61729e24bd65b1d152b5ab5409052aa80e65",
@@ -303,6 +430,15 @@
       "name": "Qwen3 (30B-A3B)",
       "company": "Alibaba Cloud",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-qwen3-30b-a3b",
+      "releaseDate": "2025-04-28",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-30b-a3b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "48 层 GQA 搭配稀疏前馈，每个 token 从 128 个专家中选择 8 个。",
       "configUrls": [
         "https://huggingface.co/Qwen/Qwen3-30B-A3B/blob/main/config.json"
       ],
@@ -310,7 +446,7 @@
       "attention": "GQA",
       "decoder": "Sparse MoE",
       "layerMix": "48 GQA",
-      "context": "128,000",
+      "context": "32,768 native (131,072 with YaRN)",
       "scale": "30B total, 3B active (10% active)",
       "repo": "Qwen/Qwen3-30B-A3B",
       "revision": "ad44e777bcd18fa416d9da3bd8f70d33ebb85d39",
@@ -324,6 +460,15 @@
       "name": "Qwen3 (32B)",
       "company": "Alibaba Cloud",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-qwen3-32b",
+      "releaseDate": "2025-04-28",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-32b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "GQA",
+        "RoPE"
+      ],
+      "technicalSummary": "稠密前馈搭配 GQA，注意力先归一化 Q、K，再使用 8 组 KV 计算。",
       "configUrls": [
         "https://huggingface.co/Qwen/Qwen3-32B/blob/main/config.json"
       ],
@@ -340,7 +485,7 @@
       "attention": "GQA with QK-Norm",
       "decoder": "Dense",
       "layerMix": "64 GQA",
-      "context": "128,000",
+      "context": "32,768 native (131,072 with YaRN)",
       "scale": "32B parameters",
       "repo": "Qwen/Qwen3-32B",
       "revision": "9216db5781bf21249d130ec9da846c4624c16137",
@@ -354,6 +499,15 @@
       "name": "Qwen3 (4B)",
       "company": "Alibaba Cloud",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-qwen3-4b",
+      "releaseDate": "2025-04-28",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-4b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "GQA",
+        "RoPE"
+      ],
+      "technicalSummary": "稠密主干结合 GQA 与 QK-Norm，词表约 15.2 万项。",
       "configUrls": [
         "https://huggingface.co/Qwen/Qwen3-4B/blob/main/config.json"
       ],
@@ -370,7 +524,7 @@
       "attention": "GQA with QK-Norm",
       "decoder": "Dense",
       "layerMix": "36 GQA",
-      "context": "32,768",
+      "context": "32,768 native (131,072 with YaRN)",
       "scale": "4B parameters",
       "repo": "Qwen/Qwen3-4B",
       "revision": "1cfa9a7208912126459214e8b04321603b3df60c",
@@ -384,6 +538,15 @@
       "name": "Qwen3 (8B)",
       "company": "Alibaba Cloud",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-qwen3-8b",
+      "releaseDate": "2025-04-28",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-8b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "GQA",
+        "RoPE"
+      ],
+      "technicalSummary": "36 层稠密主干中，每 4 个查询头共享一组 KV，Q、K 分别归一化。",
       "configUrls": [
         "https://huggingface.co/Qwen/Qwen3-8B/blob/main/config.json"
       ],
@@ -400,7 +563,7 @@
       "attention": "GQA with QK-Norm",
       "decoder": "Dense",
       "layerMix": "36 GQA",
-      "context": "128,000",
+      "context": "32,768 native (131,072 with YaRN)",
       "scale": "8B parameters",
       "repo": "Qwen/Qwen3-8B",
       "revision": "b968826d9c46dd6066d109eabc6255188de91218",
@@ -414,6 +577,15 @@
       "name": "SmolLM3 (3B)",
       "company": "Hugging Face",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-smollm3-3b",
+      "releaseDate": "2025-06-19",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/smollm3-3b/",
+      "techniques": [
+        "RMSNorm",
+        "NoPE",
+        "GQA",
+        "RoPE"
+      ],
+      "technicalSummary": "GQA 每隔 4 层安排一层 NoPE，其余层使用旋转位置编码。",
       "configUrls": [
         "https://huggingface.co/HuggingFaceTB/SmolLM3-3B-Base/blob/main/config.json"
       ],
@@ -440,6 +612,15 @@
       "name": "Kimi K2 (1T)",
       "company": "Moonshot AI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-kimi-k2",
+      "releaseDate": "2025-07-10",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/kimi-k2/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "MLA 使用 64 个注意力头。每个 token 从 384 个路由专家中激活 8 个。",
       "configUrls": [
         "https://huggingface.co/moonshotai/Kimi-K2-Base/blob/main/config.json"
       ],
@@ -452,7 +633,7 @@
       "attention": "MLA",
       "decoder": "Sparse MoE",
       "layerMix": "61 MLA",
-      "context": "128,000",
+      "context": "131,072",
       "scale": "1T total, 32B active (3.2% active)",
       "repo": "moonshotai/Kimi-K2-Base",
       "revision": "ce72df012259dcc55d945e890f815fe7ef69159c",
@@ -466,6 +647,17 @@
       "name": "GLM-4.5 (355B)",
       "company": "Z.ai",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-glm-4-5-355b",
+      "releaseDate": "2025-07-28",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/glm-4-5-355b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "GQA",
+        "MoE",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "先经过 3 层稠密前馈，再进入带共享专家的 MoE 层。训练时加入多 token 预测（MTP）。",
       "configUrls": [
         "https://huggingface.co/zai-org/GLM-4.5/blob/main/config.json"
       ],
@@ -478,7 +670,7 @@
       "attention": "GQA with QK-Norm",
       "decoder": "Sparse MoE",
       "layerMix": "92 GQA",
-      "context": "128,000",
+      "context": "131,072",
       "scale": "355B total, 32B active (9% active)",
       "repo": "zai-org/GLM-4.5",
       "revision": "cbb2c7cfb52fa128a9660cb1a7a78e017899e115",
@@ -492,6 +684,16 @@
       "name": "GPT-OSS (120B)",
       "company": "OpenAI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-gpt-oss-120b",
+      "releaseDate": "2025-08-04",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/gpt-oss-120b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SWA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "局部与全局 GQA 交替，局部窗口为 128 个 token。每个 token 从 128 个专家中选择 4 个。",
       "configUrls": [
         "https://huggingface.co/openai/gpt-oss-120b/blob/main/config.json"
       ],
@@ -504,7 +706,7 @@
       "attention": "GQA with alternating sliding-window and global layers",
       "decoder": "Sparse MoE",
       "layerMix": "18 sliding-window + 18 global",
-      "context": "128,000",
+      "context": "131,072",
       "scale": "117B total, 5.1B active (4.4% active)",
       "repo": "openai/gpt-oss-120b",
       "revision": "b5c939de8f754692c1647ca79fbf85e8c1e70f8a",
@@ -518,6 +720,16 @@
       "name": "GPT-OSS (20B)",
       "company": "OpenAI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-gpt-oss-20b",
+      "releaseDate": "2025-08-04",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/gpt-oss-20b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SWA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "128-token 窗口与全局注意力交替，带有注意力偏置和 attention sink。每个 token 选用 4 个专家。",
       "configUrls": [
         "https://huggingface.co/openai/gpt-oss-20b/blob/main/config.json"
       ],
@@ -530,7 +742,7 @@
       "attention": "GQA with alternating sliding-window and global layers",
       "decoder": "Sparse MoE",
       "layerMix": "12 sliding-window + 12 global",
-      "context": "128,000",
+      "context": "131,072",
       "scale": "21B total, 3.6B active (17.1% active)",
       "repo": "openai/gpt-oss-20b",
       "revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
@@ -544,6 +756,15 @@
       "name": "Gemma 3 (270M)",
       "company": "Google",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-gemma-3-270m",
+      "releaseDate": "2025-08-14",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/gemma-3-270m/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "SWA",
+        "RoPE"
+      ],
+      "technicalSummary": "4 个查询头共享一个 KV 头。局部与全局注意力按 5 比 1 排列，并保留约 26.2 万项的词表。",
       "configUrls": [
         "https://huggingface.co/google/gemma-3-270m/blob/main/config.json"
       ],
@@ -560,7 +781,7 @@
       "attention": "Multi-query attention with QK-Norm and 5:1 sliding-window/global attention",
       "decoder": "Dense",
       "layerMix": "15 sliding-window + 3 global",
-      "context": "128,000",
+      "context": "32,768",
       "scale": "270M parameters",
       "repo": "unsloth/gemma-3-270m",
       "error": null,
@@ -575,6 +796,15 @@
       "name": "Grok 2.5 (270B)",
       "company": "xAI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-grok-2-5-270b",
+      "releaseDate": "2025-08-22",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/grok-2-5-270b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "路由专家之外还有一条始终执行的 SwiGLU 分支，每个 token 都经过这条共享计算路径。",
       "configUrls": [
         "https://huggingface.co/xai-org/grok-2/blob/main/config.json"
       ],
@@ -596,14 +826,26 @@
       "name": "Qwen3 Next (80B-A3B)",
       "company": "Alibaba Cloud",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-qwen3-next-80b-a3b",
+      "releaseDate": "2025-09-09",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-next-80b-a3b/",
+      "techniques": [
+        "RMSNorm",
+        "MoE",
+        "GQA",
+        "Gated Attention",
+        "Hybrid Attention",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "每 3 层 Gated DeltaNet 搭配 1 层门控 GQA，前馈使用共享专家，并支持 MTP 推测解码。",
       "configUrls": [
         "https://huggingface.co/Qwen/Qwen3-Next-80B-A3B-Instruct/blob/main/config.json"
       ],
       "primaryLinks": [],
-      "attention": "3:1 Gated DeltaNet and Gated Attention",
+      "attention": "3:1 Gated DeltaNet and gated attention with GQA",
       "decoder": "Sparse hybrid",
       "layerMix": "12 gated attention + 36 DeltaNet",
-      "context": "262,144",
+      "context": "262,144 native (1,010,000 with YaRN)",
       "scale": "80B total, 3B active (3.8% active)",
       "repo": "Qwen/Qwen3-Next-80B-A3B-Instruct",
       "revision": "9c7f2fbe84465e40164a94cc16cd30b6999b0cc7",
@@ -617,6 +859,17 @@
       "name": "MiniMax M2 (230B)",
       "company": "MiniMax",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-minimax-m2-230b",
+      "releaseDate": "2025-10-23",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/minimax-m2-230b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "GQA",
+        "MoE",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "先对完整的 Q、K 投影做 RMSNorm，再拆分注意力头。每个 token 选择 256 个专家中的 8 个。",
       "configUrls": [
         "https://huggingface.co/MiniMaxAI/MiniMax-M2/blob/main/config.json"
       ],
@@ -643,6 +896,16 @@
       "name": "Kimi Linear (48B-A3B)",
       "company": "Moonshot AI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-kimi-linear-48b-a3b",
+      "releaseDate": "2025-10-30",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/kimi-linear-48b-a3b/",
+      "techniques": [
+        "RMSNorm",
+        "NoPE",
+        "MLA",
+        "Hybrid Attention",
+        "ShortConv"
+      ],
+      "technicalSummary": "KDA 对 Q、K、V 应用核宽为 4 的短卷积和逐通道门控，MLA 层使用 NoPE。",
       "configUrls": [
         "https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Base/blob/main/config.json"
       ],
@@ -655,7 +918,7 @@
       "attention": "3:1 Kimi Delta Attention and MLA",
       "decoder": "Sparse hybrid",
       "layerMix": "7 MLA + 20 Kimi Delta Attention",
-      "context": "1,000,000",
+      "context": "1,048,576",
       "scale": "48B total, 3B active (6.3% active)",
       "repo": "moonshotai/Kimi-Linear-48B-A3B-Base",
       "revision": "3b171c17bfc4ee348599b6781a2ca8715c21c8dc",
@@ -669,6 +932,16 @@
       "name": "OLMo 3 (32B)",
       "company": "Ai2",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-olmo-3-32b",
+      "releaseDate": "2025-11-20",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/olmo-3-32b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "GQA",
+        "SWA",
+        "RoPE"
+      ],
+      "technicalSummary": "GQA 结合残差分支内的后归一化，只有全局注意力层使用 YaRN 扩展位置编码。",
       "configUrls": [
         "https://huggingface.co/allenai/Olmo-3-32B-Think/blob/main/config.json"
       ],
@@ -699,6 +972,16 @@
       "name": "OLMo 3 (7B)",
       "company": "Ai2",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-olmo-3-7b",
+      "releaseDate": "2025-11-20",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/olmo-3-7b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "MHA",
+        "SWA",
+        "RoPE"
+      ],
+      "technicalSummary": "保留完整多头注意力和后归一化。局部与全局层按 3 比 1 排列，YaRN 用于全局层。",
       "configUrls": [
         "https://huggingface.co/allenai/Olmo-3-1025-7B/blob/main/config.json"
       ],
@@ -729,6 +1012,17 @@
       "name": "DeepSeek V3.2 (671B)",
       "company": "DeepSeek",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-deepseek-v3-2",
+      "releaseDate": "2025-12-01",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/deepseek-v3-2/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "MoE",
+        "DSA",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "在 MLA 上加入 DSA，先选取相关位置再计算稀疏注意力，同时保留 MTP 预测路径。",
       "configUrls": [
         "https://huggingface.co/deepseek-ai/DeepSeek-V3.2/blob/main/config.json"
       ],
@@ -740,7 +1034,7 @@
       ],
       "attention": "MLA with DeepSeek Sparse Attention",
       "decoder": "Sparse MoE",
-      "layerMix": "61 MLA",
+      "layerMix": "61 MLA/DSA",
       "context": "128,000",
       "scale": "671B total, 37B active (5.5% active)",
       "repo": "deepseek-ai/DeepSeek-V3.2",
@@ -755,6 +1049,15 @@
       "name": "Mistral Large 3 (673B)",
       "company": "Mistral AI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-mistral-large-3",
+      "releaseDate": "2025-12-02",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/mistral-large-3/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "多模态模型的语言主干使用 MLA 压缩 KV，并以较宽的专家前馈层进行稀疏计算。",
       "configUrls": [],
       "primaryLinks": [],
       "attention": "MLA",
@@ -775,6 +1078,16 @@
       "name": "Nemotron 3 Nano (30B-A3B)",
       "company": "NVIDIA",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-nemotron-3-nano-30b-a3b",
+      "releaseDate": "2025-12-04",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/nemotron-3-nano-30b-a3b/",
+      "techniques": [
+        "RMSNorm",
+        "NoPE",
+        "GQA",
+        "MoE",
+        "Hybrid Attention"
+      ],
+      "technicalSummary": "Mamba-2 状态空间层与专家层交错排列，少量 GQA 层采用 NoPE。",
       "configUrls": [
         "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16/blob/main/config.json"
       ],
@@ -784,7 +1097,7 @@
           "url": "https://research.nvidia.com/labs/nemotron/files/NVIDIA-Nemotron-3-Nano-Technical-Report.pdf"
         }
       ],
-      "attention": "Mostly Mamba-2 with a few GQA layers",
+      "attention": "Mostly Mamba-2 with a few GQA layers using NoPE",
       "decoder": "Hybrid MoE",
       "layerMix": "6 GQA + 23 Mamba-2 + 23 MoE",
       "context": "1,000,000",
@@ -801,6 +1114,17 @@
       "name": "Xiaomi MiMo-V2-Flash (309B)",
       "company": "Xiaomi",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-xiaomi-mimo-v2-flash-309b",
+      "releaseDate": "2025-12-16",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/xiaomi-mimo-v2-flash-309b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SWA",
+        "MoE",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "局部窗口为 128 个 token，局部层使用 8 个 KV 头，全局层使用 4 个，并支持 MTP。",
       "configUrls": [
         "https://huggingface.co/XiaomiMiMo/MiMo-V2-Flash/blob/main/config.json"
       ],
@@ -810,9 +1134,9 @@
           "url": "https://arxiv.org/pdf/2601.02780"
         }
       ],
-      "attention": "5:1 sliding-window/global attention",
+      "attention": "GQA with 8 sliding-window and 4 global KV heads. Keys have 192 dimensions and values have 128.",
       "decoder": "Sparse MoE",
-      "layerMix": "40 sliding-window + 8 global",
+      "layerMix": "39 sliding-window + 9 global",
       "context": "262,144",
       "scale": "309B total, 15B active (4.9% active)",
       "repo": "XiaomiMiMo/MiMo-V2-Flash",
@@ -827,6 +1151,18 @@
       "name": "GLM-4.7 (355B)",
       "company": "Z.ai",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-glm-4-7-355b",
+      "releaseDate": "2025-12-22",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/glm-4-7-355b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "GQA",
+        "MLA",
+        "MoE",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "注意力使用 GQA 与 QK-Norm，配合三步多 token 预测。",
       "configUrls": [
         "https://huggingface.co/zai-org/GLM-4.7/blob/main/config.json"
       ],
@@ -853,6 +1189,19 @@
       "name": "Arcee AI Trinity Large (400B)",
       "company": "Arcee AI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-arcee-ai-trinity-large-400b",
+      "releaseDate": "2026-01-27",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/arcee-ai-trinity-large-400b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "NoPE",
+        "GQA",
+        "SWA",
+        "MoE",
+        "Gated Attention",
+        "RoPE"
+      ],
+      "technicalSummary": "门控 GQA 结合局部与全局注意力，搭配夹心归一化、RoPE / NoPE 和粗粒度专家。",
       "configUrls": [
         "https://huggingface.co/arcee-ai/Trinity-Large-Base/blob/main/config.json"
       ],
@@ -879,6 +1228,17 @@
       "name": "GLM-5 (744B)",
       "company": "Z.ai",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-glm-5-744b",
+      "releaseDate": "2026-02-11",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/glm-5-744b/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "MoE",
+        "DSA",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "将 MLA 与 DSA 稀疏选择结合，每个 token 从 256 个路由专家中选择 8 个，并保留 MTP 路径。",
       "configUrls": [
         "https://huggingface.co/zai-org/GLM-5/blob/main/config.json"
       ],
@@ -890,7 +1250,7 @@
       ],
       "attention": "MLA with DeepSeek Sparse Attention",
       "decoder": "Sparse MoE",
-      "layerMix": "78 MLA",
+      "layerMix": "78 MLA/DSA",
       "context": "202,752",
       "scale": "744B total, 40B active (5.4% active)",
       "repo": "zai-org/GLM-5",
@@ -905,6 +1265,18 @@
       "name": "Nemotron 3 Super (120B-A12B)",
       "company": "NVIDIA",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-nemotron-3-super-120b-a12b",
+      "releaseDate": "2026-03-11",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/nemotron-3-super-120b-a12b/",
+      "techniques": [
+        "RMSNorm",
+        "NoPE",
+        "GQA",
+        "LatentMoE",
+        "MoE",
+        "Hybrid Attention",
+        "MTP"
+      ],
+      "technicalSummary": "Mamba-2 与少量 GQA 处理序列，专家在低维潜在空间中计算，多 token 预测器共享权重。",
       "configUrls": [
         "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16/blob/main/config.json"
       ],
@@ -914,7 +1286,7 @@
           "url": "https://research.nvidia.com/labs/nemotron/files/NVIDIA-Nemotron-3-Super-Technical-Report.pdf"
         }
       ],
-      "attention": "Mostly Mamba-2 with a few GQA layers",
+      "attention": "Mostly Mamba-2 with a few GQA layers using NoPE",
       "decoder": "Hybrid MoE",
       "layerMix": "8 GQA + 40 Mamba-2 + 40 MoE",
       "context": "1,000,000",
@@ -931,6 +1303,16 @@
       "name": "Gemma 4 (31B)",
       "company": "Google",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-gemma-4-31b",
+      "releaseDate": "2026-04-02",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/gemma-4-31b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "GQA",
+        "SWA",
+        "RoPE"
+      ],
+      "technicalSummary": "稠密解码器在子层前后均做归一化。全局层统一 K/V 投影，并对部分维度使用 RoPE。",
       "configUrls": [
         "https://huggingface.co/google/gemma-4-31B-it/blob/main/config.json"
       ],
@@ -943,7 +1325,7 @@
       "attention": "GQA with QK-Norm, unified K/V on global layers, p-RoPE on global layers, and 5:1 sliding-window/global attention",
       "decoder": "Dense",
       "layerMix": "50 sliding-window + 10 global",
-      "context": "256,000",
+      "context": "262,144",
       "scale": "30.7B parameters",
       "repo": "google/gemma-4-31B-it",
       "revision": "842da3794eaa0b77d5f08bae87a17459d91ff475",
@@ -957,6 +1339,17 @@
       "name": "Gemma 4 (26B-A4B)",
       "company": "Google",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-gemma-4-26b-a4b",
+      "releaseDate": "2026-04-02",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/gemma-4-26b-a4b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "GQA",
+        "SWA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "每个 token 经过 8 个路由专家和 1 个共享专家。全局注意力使用统一 K/V 投影。",
       "configUrls": [
         "https://huggingface.co/google/gemma-4-26B-A4B-it/blob/main/config.json"
       ],
@@ -969,7 +1362,7 @@
       "attention": "GQA with QK-Norm, unified K/V on global layers, p-RoPE on global layers, and 5:1 sliding-window/global attention",
       "decoder": "Sparse MoE",
       "layerMix": "25 sliding-window + 5 global",
-      "context": "256,000",
+      "context": "262,144",
       "scale": "25.2B total, 3.8B active (15.1% active)",
       "repo": "google/gemma-4-26B-A4B-it",
       "revision": "4d7ae4984b7db7de8f8457170b3f1a419ee76d52",
@@ -983,6 +1376,16 @@
       "name": "Gemma 4 (12B)",
       "company": "Google",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-gemma-4-12b",
+      "releaseDate": "2026-06-03",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/gemma-4-12b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "GQA",
+        "SWA",
+        "RoPE"
+      ],
+      "technicalSummary": "音频、图像和视频输入直接投影到 48 层文本解码器的输入流，全局层使用部分 RoPE。",
       "configUrls": [
         "https://huggingface.co/google/gemma-4-12B-it/blob/main/config.json"
       ],
@@ -995,7 +1398,7 @@
       "attention": "GQA with QK-Norm, unified K/V on global layers, p-RoPE on global layers, and 5:1 sliding-window/global attention",
       "decoder": "Dense",
       "layerMix": "40 sliding-window + 8 global",
-      "context": "128,000",
+      "context": "262,144",
       "scale": "12B parameters",
       "repo": "google/gemma-4-12B-it",
       "revision": "707f0a3b8a3c7ad586ed01e27eafbad8a27dd0f7",
@@ -1009,12 +1412,20 @@
       "name": "Llama 3.2 (3B)",
       "company": "Meta",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-llama-3-2-3b",
+      "releaseDate": "2024-09-25",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/llama-3-2-3b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "RoPE"
+      ],
+      "technicalSummary": "28 层 GQA 解码器共用输入嵌入和输出权重，24 个查询头共享 8 组 KV。",
       "configUrls": [],
       "primaryLinks": [],
       "attention": "GQA",
       "decoder": "Dense",
       "layerMix": "28 GQA",
-      "context": "128,000",
+      "context": "131,072",
       "scale": "3B parameters",
       "repo": "unsloth/Llama-3.2-3B-Instruct",
       "error": null,
@@ -1029,6 +1440,15 @@
       "name": "Qwen3 Coder Flash (30B-A3B)",
       "company": "Alibaba Cloud",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-qwen3-coder-flash-30b-a3b",
+      "releaseDate": "2025-07-31",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-coder-flash-30b-a3b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "面向代码的 GQA 主干支持约 256K 上下文，每个 token 从 128 个专家中选择 8 个。",
       "configUrls": [
         "https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct/blob/main/config.json"
       ],
@@ -1041,7 +1461,7 @@
       "attention": "GQA",
       "decoder": "Sparse MoE",
       "layerMix": "48 GQA",
-      "context": "256,000",
+      "context": "262,144 native (1,048,576 with YaRN)",
       "scale": "30B total, 3.3B active (11% active)",
       "repo": "Qwen/Qwen3-Coder-30B-A3B-Instruct",
       "revision": "b2cff646eb4bb1d68355c01b18ae02e7cf42d120",
@@ -1055,6 +1475,15 @@
       "name": "Kimi K2.5 (1T)",
       "company": "Moonshot AI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-kimi-k2-5",
+      "releaseDate": "2026-01-27",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/kimi-k2-5/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "多模态模型的语言主干保留 MLA 与 384 个路由专家，并扩展原生上下文长度。",
       "configUrls": [
         "https://huggingface.co/moonshotai/Kimi-K2.5/blob/main/config.json"
       ],
@@ -1067,7 +1496,7 @@
       "attention": "MLA",
       "decoder": "Sparse MoE",
       "layerMix": "61 MLA",
-      "context": "256,000",
+      "context": "262,144",
       "scale": "1T total, 32B active (3.2% active)",
       "repo": "moonshotai/Kimi-K2.5",
       "revision": "4d01dfe0332d63057c186e0b262165819efb6611",
@@ -1081,6 +1510,17 @@
       "name": "Step 3.5 Flash (196B)",
       "company": "StepFun",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-step-3-5-flash-196b",
+      "releaseDate": "2026-02-01",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/step-3-5-flash-196b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SWA",
+        "MoE",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "局部层有 96 个查询头，全局层有 64 个，两者均用 8 个 KV 头。训练和推理均使用 MTP-3。",
       "configUrls": [
         "https://huggingface.co/stepfun-ai/Step-3.5-Flash/blob/main/config.json"
       ],
@@ -1090,9 +1530,9 @@
           "url": "https://arxiv.org/pdf/2602.10604"
         }
       ],
-      "attention": "GQA with 3:1 sliding-window attention",
+      "attention": "GQA with 96 sliding-window and 64 global query heads, and 8 KV heads in each layer",
       "decoder": "Sparse MoE",
-      "layerMix": "36 sliding-window + 12 global",
+      "layerMix": "33 sliding-window + 12 global (+ 3 optional MTP layers)",
       "context": "262,144",
       "scale": "196B total, 11B active (5.6% active)",
       "repo": "stepfun-ai/Step-3.5-Flash",
@@ -1107,6 +1547,14 @@
       "name": "Nanbeige 4.1 (3B)",
       "company": "BOSS Zhipin",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-nanbeige-4-1-3b",
+      "releaseDate": "2026-02-10",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/nanbeige-4-1-3b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "RoPE"
+      ],
+      "technicalSummary": "稠密主干采用 GQA，输入词嵌入和输出投影各自使用独立权重。",
       "configUrls": [
         "https://huggingface.co/Nanbeige/Nanbeige4.1-3B/blob/main/config.json"
       ],
@@ -1133,6 +1581,18 @@
       "name": "MiniMax-M2.5 (230B)",
       "company": "MiniMax",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-minimax-m2-5-230b",
+      "releaseDate": "2026-02-12",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/minimax-m2-5-230b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "GQA",
+        "SWA",
+        "MoE",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "全局 GQA 搭配 QK-Norm，每个 token 约激活 100 亿参数，另有 3 个 MTP 模块。",
       "configUrls": [
         "https://huggingface.co/MiniMaxAI/MiniMax-M2.5/blob/main/config.json"
       ],
@@ -1159,6 +1619,16 @@
       "name": "Tiny Aya (3.35B)",
       "company": "Cohere",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-tiny-aya-3-35b",
+      "releaseDate": "2026-02-13",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/tiny-aya-3-35b/",
+      "techniques": [
+        "RMSNorm",
+        "NoPE",
+        "GQA",
+        "SWA",
+        "RoPE"
+      ],
+      "technicalSummary": "注意力与前馈分支并行执行。局部与全局层按 3 比 1 排列，结合 RoPE 与 NoPE。",
       "configUrls": [
         "https://huggingface.co/CohereLabs/tiny-aya-base/blob/main/config.json"
       ],
@@ -1189,6 +1659,15 @@
       "name": "Ling 2.5 (1T)",
       "company": "InclusionAI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-ling-2-5-1t",
+      "releaseDate": "2026-02-15",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/ling-2-5-1t/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "Hybrid Attention",
+        "RoPE"
+      ],
+      "technicalSummary": "每 7 层 Lightning Attention 搭配 1 层 MLA，每个 token 约激活 630 亿参数。",
       "configUrls": [
         "https://huggingface.co/inclusionAI/Ling-2.5-1T/blob/main/config.json"
       ],
@@ -1196,7 +1675,7 @@
       "attention": "Lightning Attention plus MLA",
       "decoder": "Sparse hybrid",
       "layerMix": "10 MLA + 70 Lightning Attention",
-      "context": "256,000",
+      "context": "256K native (1M with YaRN)",
       "scale": "1T total, 63B active (6.3% active)",
       "repo": "inclusionAI/Ling-2.5-1T",
       "revision": "9c9d569b9183743eadee7f5ff13c15526fd0c751",
@@ -1210,6 +1689,17 @@
       "name": "Qwen3.5 (397B)",
       "company": "Alibaba Cloud",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-qwen3-5-397b",
+      "releaseDate": "2026-02-16",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-5-397b/",
+      "techniques": [
+        "RMSNorm",
+        "MoE",
+        "GQA",
+        "Gated Attention",
+        "Hybrid Attention",
+        "RoPE"
+      ],
+      "technicalSummary": "门控 DeltaNet 和门控 GQA 组成混合主干，专家池含 512 个专家，每个 token 约激活 170 亿参数。",
       "configUrls": [
         "https://huggingface.co/Qwen/Qwen3.5-397B-A17B/blob/main/config.json"
       ],
@@ -1219,10 +1709,10 @@
           "url": "https://github.com/rasbt/LLMs-from-scratch/tree/main/ch05/16_qwen3.5"
         }
       ],
-      "attention": "3:1 Gated DeltaNet and Gated Attention",
+      "attention": "3:1 Gated DeltaNet and gated attention with GQA",
       "decoder": "Sparse hybrid",
       "layerMix": "15 gated attention + 45 DeltaNet",
-      "context": "262,144",
+      "context": "262,144 native (1,010,000 with YaRN)",
       "scale": "397B total, 17B active (4.3% active)",
       "repo": "Qwen/Qwen3.5-397B-A17B",
       "revision": "8472618112abcbd45acbcdc58436aff4233c23f7",
@@ -1236,6 +1726,16 @@
       "name": "Sarvam (30B)",
       "company": "Sarvam AI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-sarvam-30b",
+      "releaseDate": "2026-03-03",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/sarvam-30b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "GQA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "结合 GQA、QK-Norm 和稀疏专家前馈，使用覆盖印度多种语言的大词表。",
       "configUrls": [
         "https://huggingface.co/sarvamai/sarvam-30b/blob/main/config.json"
       ],
@@ -1262,6 +1762,17 @@
       "name": "Sarvam (105B)",
       "company": "Sarvam AI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-sarvam-105b",
+      "releaseDate": "2026-03-03",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/sarvam-105b/",
+      "techniques": [
+        "RMSNorm",
+        "NoPE",
+        "GQA",
+        "MLA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "稀疏专家主干使用 MLA，对 KV 做 LayerNorm，并结合带 RoPE 和不带位置编码的通道。",
       "configUrls": [
         "https://huggingface.co/sarvamai/sarvam-105b/blob/main/config.json"
       ],
@@ -1288,6 +1799,14 @@
       "name": "Phi-4 (14B)",
       "company": "Microsoft",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-phi-4",
+      "releaseDate": "2024-12-12",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/phi-4/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "RoPE"
+      ],
+      "technicalSummary": "每个子层前做 RMSNorm，40 个查询头共享 10 组 KV，并使用 RoPE。",
       "configUrls": [
         "https://huggingface.co/microsoft/phi-4/blob/main/config.json"
       ],
@@ -1314,6 +1833,12 @@
       "name": "xLSTM (7B)",
       "company": "NXAI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-xlstm-7b",
+      "releaseDate": "2025-03-17",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/xlstm-7b/",
+      "techniques": [
+        "RMSNorm"
+      ],
+      "technicalSummary": "mLSTM 用矩阵状态保存历史信息，解码时逐步更新固定大小的状态。",
       "configUrls": [
         "https://huggingface.co/NX-AI/xLSTM-7b/blob/main/config.json"
       ],
@@ -1340,6 +1865,16 @@
       "name": "GLM-4.5-Air (106B)",
       "company": "Z.ai",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-glm-4-5-air",
+      "releaseDate": "2025-07-28",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/glm-4-5-air/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "MoE",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "46 层 GQA 主干先用稠密前馈，再启用专家路由，训练时保留 MTP。",
       "configUrls": [
         "https://huggingface.co/zai-org/GLM-4.5-Air/blob/main/config.json"
       ],
@@ -1352,7 +1887,7 @@
       "attention": "GQA",
       "decoder": "Sparse MoE",
       "layerMix": "46 GQA",
-      "context": "128,000",
+      "context": "131,072",
       "scale": "106B total, 12B active (11.3% active)",
       "repo": "zai-org/GLM-4.5-Air",
       "revision": "a24ceef6ce4f3536971efe9b778bdaa1bab18daa",
@@ -1366,6 +1901,16 @@
       "name": "Ouro-Thinking (2.6B)",
       "company": "ByteDance",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-ouro-thinking-2-6b",
+      "releaseDate": "2025-10-29",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/ouro-thinking-2-6b/",
+      "techniques": [
+        "RMSNorm",
+        "Looped Transformer",
+        "MHA",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "48 层共享权重执行 4 轮，共 192 次块调用，并由学习到的门控决定是否退出。",
       "configUrls": [
         "https://huggingface.co/ByteDance/Ouro-2.6B-Thinking/blob/main/config.json"
       ],
@@ -1392,6 +1937,15 @@
       "name": "INTELLECT-3 (106B)",
       "company": "Prime Intellect",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-intellect-3",
+      "releaseDate": "2025-11-26",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/intellect-3/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "GQA 与稀疏专家延续基座架构，能力变化主要来自监督微调和大规模强化学习。",
       "configUrls": [
         "https://huggingface.co/PrimeIntellect/INTELLECT-3/blob/main/config.json"
       ],
@@ -1404,7 +1958,7 @@
       "attention": "GQA",
       "decoder": "Sparse MoE",
       "layerMix": "46 GQA",
-      "context": "128,000",
+      "context": "131,072 in config",
       "scale": "106B total, 12B active (11.3% active)",
       "repo": "PrimeIntellect/INTELLECT-3",
       "revision": "ff39d4a4688989f3f28868923d030c28e1b7d81c",
@@ -1418,6 +1972,16 @@
       "name": "LongCat-Flash-Lite (68.5B-A3B)",
       "company": "Meituan",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-longcat-flash-lite-68-5b-a3b",
+      "releaseDate": "2026-01-28",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/longcat-flash-lite-68-5b-a3b/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "MoE",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "使用 N-gram 嵌入和 Shortcut MoE，每个 token 可从学习型专家及恒等专家中选取 12 个。",
       "configUrls": [
         "https://huggingface.co/meituan-longcat/LongCat-Flash-Lite/blob/main/config.json"
       ],
@@ -1429,7 +1993,7 @@
       ],
       "attention": "MLA with RoPE + NoPE",
       "decoder": "Sparse MoE",
-      "layerMix": "28 logical layers / 56 MLA sublayers",
+      "layerMix": "14 logical layers / 28 MLA sublayers",
       "context": "256,000",
       "scale": "68.5B total, ~3B active avg (4.4% active)",
       "repo": "meituan-longcat/LongCat-Flash-Lite",
@@ -1444,6 +2008,15 @@
       "name": "Mistral Small 4 (119B)",
       "company": "Mistral AI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-mistral-small-4",
+      "releaseDate": "2026-03-16",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/mistral-small-4/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "MLA 主干支持多模态输入，每个 token 使用 4 个路由专家和 1 个共享专家。",
       "configUrls": [
         "https://huggingface.co/mistralai/Mistral-Small-4-119B-2603/blob/main/config.json"
       ],
@@ -1456,7 +2029,7 @@
       "attention": "MLA",
       "decoder": "Sparse MoE",
       "layerMix": "36 MLA",
-      "context": "256,000",
+      "context": "262,144",
       "scale": "119B total, 6.63B active (5.6% active)",
       "repo": "mistralai/Mistral-Small-4-119B-2603",
       "revision": "a11f36bebf709121056b1dbcc943d1c6afbe494d",
@@ -1470,6 +2043,15 @@
       "name": "Nemotron 3 Nano (4B)",
       "company": "NVIDIA",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-nemotron-3-nano-4b",
+      "releaseDate": "2026-03-16",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/nemotron-3-nano-4b/",
+      "techniques": [
+        "RMSNorm",
+        "NoPE",
+        "GQA",
+        "Hybrid Attention"
+      ],
+      "technicalSummary": "Mamba-2 使用独立门控，17 个前馈块使用平方 ReLU，4 个 GQA 层采用 NoPE。",
       "configUrls": [
         "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16/blob/main/config.json"
       ],
@@ -1479,7 +2061,7 @@
           "url": "https://huggingface.co/blog/nvidia/nemotron-3-nano-4b"
         }
       ],
-      "attention": "GQA with only 4 attention layers",
+      "attention": "GQA with NoPE in 4 attention layers",
       "decoder": "Dense hybrid",
       "layerMix": "4 GQA + 21 Mamba-2 + 17 FFN",
       "context": "262,144",
@@ -1496,6 +2078,17 @@
       "name": "MiniMax M2.7 (230B)",
       "company": "MiniMax",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-minimax-m2-7-230b",
+      "releaseDate": "2026-03-18",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/minimax-m2-7-230b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "GQA",
+        "MoE",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "62 层稀疏 MoE 主干使用 GQA 与 QK-Norm，另配 3 个 MTP 模块支持推测解码。",
       "configUrls": [
         "https://huggingface.co/MiniMaxAI/MiniMax-M2.7/blob/main/config.json"
       ],
@@ -1508,7 +2101,7 @@
       "attention": "GQA with QK-Norm",
       "decoder": "Sparse MoE",
       "layerMix": "62 GQA",
-      "context": "196,608",
+      "context": "204,800",
       "scale": "230B total, 10B active (4.3% active)",
       "repo": "MiniMaxAI/MiniMax-M2.7",
       "revision": "d494266a4affc0d2995ba1fa35c8481cbd84294b",
@@ -1522,6 +2115,17 @@
       "name": "Gemma 4 (E2B)",
       "company": "Google",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-gemma-4-e2b",
+      "releaseDate": "2026-04-02",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/gemma-4-e2b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "SWA",
+        "KV Sharing",
+        "PLE",
+        "RoPE"
+      ],
+      "technicalSummary": "前 15 层的 MLP 宽度为 6,144，后 20 层复用早先的 KV，并将 MLP 扩至 12,288。",
       "configUrls": [
         "https://huggingface.co/google/gemma-4-E2B-it/blob/main/config.json"
       ],
@@ -1535,10 +2139,10 @@
           "url": "https://ai.google.dev/gemma/docs/core/model_card_4"
         }
       ],
-      "attention": "Multi-query attention with QK-Norm, unified K/V on global layers, p-RoPE on global layers, and 4:1 sliding-window/global attention",
+      "attention": "Multi-query attention with QK-Norm, cross-layer KV sharing, p-RoPE on global layers, and 4:1 sliding-window/global attention",
       "decoder": "Dense",
       "layerMix": "28 sliding-window + 7 global",
-      "context": "128,000",
+      "context": "131,072",
       "scale": "5.1B parameters (2.3B effective)",
       "repo": "google/gemma-4-E2B-it",
       "revision": "3e22461f65e89153144f8adb70e3b8c2cc9845a7",
@@ -1552,6 +2156,18 @@
       "name": "Gemma 4 (E4B)",
       "company": "Google",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-gemma-4-e4b",
+      "releaseDate": "2026-04-02",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/gemma-4-e4b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "QK-Norm",
+        "SWA",
+        "KV Sharing",
+        "PLE",
+        "RoPE"
+      ],
+      "technicalSummary": "前 24 层生成全部 42 层所需的 KV。每层使用 2 个 KV 头，GELU 前馈宽度为 10,240。",
       "configUrls": [
         "https://huggingface.co/google/gemma-4-E4B-it/blob/main/config.json"
       ],
@@ -1565,10 +2181,10 @@
           "url": "https://ai.google.dev/gemma/docs/core/model_card_4"
         }
       ],
-      "attention": "GQA with QK-Norm, unified K/V on global layers, p-RoPE on global layers, and 5:1 sliding-window/global attention",
+      "attention": "GQA with QK-Norm, cross-layer KV sharing, p-RoPE on global layers, and 5:1 sliding-window/global attention",
       "decoder": "Dense",
       "layerMix": "35 sliding-window + 7 global",
-      "context": "128,000",
+      "context": "131,072",
       "scale": "8B parameters (4.5B effective)",
       "repo": "google/gemma-4-E4B-it",
       "revision": "ee0ef6023621cff504d758262d4e04895a5af4a2",
@@ -1582,6 +2198,19 @@
       "name": "DeepSeek V4-Flash (284B)",
       "company": "DeepSeek",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-deepseek-v4-flash",
+      "releaseDate": "2026-04-24",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/deepseek-v4-flash/",
+      "techniques": [
+        "RMSNorm",
+        "CSA/HCA",
+        "mHC",
+        "MLA",
+        "DSA",
+        "MoE",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "压缩注意力结合 mHC 残差流。专家池含 256 个路由专家，每个 token 使用其中 6 个及 1 个共享专家。",
       "configUrls": [
         "https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash/blob/main/config.json"
       ],
@@ -1593,7 +2222,7 @@
       ],
       "attention": "MLA-style CSA/HCA with mHC",
       "decoder": "Sparse MoE",
-      "layerMix": "43 CSA/HCA",
+      "layerMix": "2 SWA-only + 21 CSA + 20 HCA",
       "context": "1,048,576",
       "scale": "284B total, 13B active (4.6% active)",
       "repo": "deepseek-ai/DeepSeek-V4-Flash",
@@ -1608,6 +2237,19 @@
       "name": "DeepSeek V4-Pro (1.6T)",
       "company": "DeepSeek",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-deepseek-v4-pro",
+      "releaseDate": "2026-04-24",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/deepseek-v4-pro/",
+      "techniques": [
+        "RMSNorm",
+        "CSA/HCA",
+        "mHC",
+        "MLA",
+        "DSA",
+        "MoE",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "CSA/HCA 压缩注意力缓存。384 个路由专家中每次选择 6 个，另有 1 个共享专家。",
       "configUrls": [
         "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/config.json"
       ],
@@ -1634,6 +2276,18 @@
       "name": "Laguna XS.2 (33B)",
       "company": "Poolside",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-laguna-xs-2",
+      "releaseDate": "2026-04-28",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/laguna-xs-2/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "QK-Norm",
+        "SWA",
+        "MoE",
+        "Attention Budgeting",
+        "RoPE"
+      ],
+      "technicalSummary": "查询头数量随层变化。局部窗口为 512 个 token，sigmoid 路由选择 8 个专家，并加入共享专家。",
       "configUrls": [
         "https://huggingface.co/poolside/Laguna-XS.2/blob/main/config.json"
       ],
@@ -1646,7 +2300,7 @@
       "attention": "Gated GQA with QK-Norm and 3:1 sliding-window/global attention",
       "decoder": "Sparse MoE",
       "layerMix": "30 sliding-window + 10 global",
-      "context": "131,072",
+      "context": "262,144",
       "scale": "33B total, 3B active (9.1% active)",
       "repo": "poolside/Laguna-XS.2",
       "revision": "a397bde04501591d0ac3d74a5d9d0a4ec298ffb8",
@@ -1660,6 +2314,17 @@
       "name": "ZAYA1-8B (8.4B)",
       "company": "Zyphra",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-zaya1-8b",
+      "releaseDate": "2026-05-06",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/zaya1-8b/",
+      "techniques": [
+        "RMSNorm",
+        "CCA",
+        "GQA",
+        "MoE",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "CCA 在压缩空间内执行 4 比 1 的 GQA，40 次注意力更新分别搭配一次 Top-1 专家前馈。",
       "configUrls": [
         "https://huggingface.co/Zyphra/ZAYA1-8B/blob/main/config.json"
       ],
@@ -1686,6 +2351,17 @@
       "name": "GLM-5.1 (744B)",
       "company": "Z.ai",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-glm-5-1",
+      "releaseDate": "2026-04-07",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/glm-5-1/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "MoE",
+        "DSA",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "保留 MLA、DSA 与支持 MTP 的主干，版本差异主要来自后训练。",
       "configUrls": [
         "https://huggingface.co/zai-org/GLM-5.1/blob/main/config.json"
       ],
@@ -1697,7 +2373,7 @@
       ],
       "attention": "MLA with DeepSeek Sparse Attention",
       "decoder": "Sparse MoE",
-      "layerMix": "78 MLA",
+      "layerMix": "78 MLA/DSA",
       "context": "202,752",
       "scale": "744B total, 40B active (5.4% active)",
       "repo": "zai-org/GLM-5.1",
@@ -1712,6 +2388,17 @@
       "name": "Qwen3.6 (35B-A3B)",
       "company": "Alibaba Cloud",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-qwen3-6-35b-a3b",
+      "releaseDate": "2026-04-15",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-6-35b-a3b/",
+      "techniques": [
+        "RMSNorm",
+        "MoE",
+        "GQA",
+        "Gated Attention",
+        "Hybrid Attention",
+        "RoPE"
+      ],
+      "technicalSummary": "40 层混合解码器交替使用门控 DeltaNet 与 GQA，每个 token 使用 8 个路由专家和 1 个共享专家。",
       "configUrls": [
         "https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/config.json"
       ],
@@ -1721,10 +2408,10 @@
           "url": "https://qwen.ai/blog?id=qwen3.6-35b-a3b"
         }
       ],
-      "attention": "3:1 Gated DeltaNet and Gated Attention",
+      "attention": "3:1 Gated DeltaNet and gated attention with GQA",
       "decoder": "Sparse hybrid",
       "layerMix": "10 gated attention + 30 DeltaNet",
-      "context": "262,144",
+      "context": "262,144 native (1,010,000 with YaRN)",
       "scale": "35B total, 3B active (8.6% active)",
       "repo": "Qwen/Qwen3.6-35B-A3B",
       "revision": "995ad96eacd98c81ed38be0c5b274b04031597b0",
@@ -1738,6 +2425,15 @@
       "name": "Kimi K2.6 (1T)",
       "company": "Moonshot AI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-kimi-k2-6",
+      "releaseDate": "2026-04-20",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/kimi-k2-6/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "文本主干延续 MLA 和稀疏专家，训练重点转向多模态任务和智能体任务。",
       "configUrls": [
         "https://huggingface.co/moonshotai/Kimi-K2.6/blob/main/config.json"
       ],
@@ -1750,7 +2446,7 @@
       "attention": "MLA",
       "decoder": "Sparse MoE",
       "layerMix": "61 MLA",
-      "context": "256,000",
+      "context": "262,144",
       "scale": "1T total, 32B active (3.2% active)",
       "repo": "moonshotai/Kimi-K2.6",
       "revision": "7eb5002f6aadc958aed6a9177b7ed26bb94011bb",
@@ -1764,6 +2460,16 @@
       "name": "Qwen3.6 (27B)",
       "company": "Alibaba Cloud",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-qwen3-6-27b",
+      "releaseDate": "2026-04-22",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-6-27b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "Gated Attention",
+        "Hybrid Attention",
+        "RoPE"
+      ],
+      "technicalSummary": "64 层使用稠密前馈，序列计算由 48 层 Gated DeltaNet 和 16 层全注意力分担。",
       "configUrls": [
         "https://huggingface.co/Qwen/Qwen3.6-27B/blob/main/config.json"
       ],
@@ -1773,10 +2479,10 @@
           "url": "https://qwen.ai/blog?id=qwen3.6-27b"
         }
       ],
-      "attention": "3:1 Gated DeltaNet and Gated Attention",
+      "attention": "3:1 Gated DeltaNet and gated attention with GQA",
       "decoder": "Dense hybrid",
       "layerMix": "16 gated attention + 48 DeltaNet",
-      "context": "262,144",
+      "context": "262,144 native (1,010,000 with YaRN)",
       "scale": "27B parameters",
       "repo": "Qwen/Qwen3.6-27B",
       "revision": "6a9e13bd6fc8f0983b9b99948120bc37f49c13e9",
@@ -1790,6 +2496,17 @@
       "name": "Xiaomi MiMo-V2.5 (310B)",
       "company": "Xiaomi",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-xiaomi-mimo-v2-5-310b",
+      "releaseDate": "2026-04-22",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/xiaomi-mimo-v2-5-310b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SWA",
+        "MoE",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "图像、视频和音频编码器接入稀疏专家语言主干，局部层和全局层使用不同数量的 KV 头。",
       "configUrls": [
         "https://huggingface.co/XiaomiMiMo/MiMo-V2.5/blob/main/config.json"
       ],
@@ -1799,7 +2516,7 @@
           "url": "https://mimo.xiaomi.com/mimo-v2-5"
         }
       ],
-      "attention": "5:1 sliding-window/global attention",
+      "attention": "GQA with 8 sliding-window and 4 global KV heads. Keys have 192 dimensions and values have 128.",
       "decoder": "Sparse omnimodal MoE",
       "layerMix": "39 sliding-window + 9 global",
       "context": "1,048,576",
@@ -1816,6 +2533,16 @@
       "name": "Xiaomi MiMo-V2.5-Pro (1.02T)",
       "company": "Xiaomi",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-xiaomi-mimo-v2-5-pro-1-02t",
+      "releaseDate": "2026-04-22",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/xiaomi-mimo-v2-5-pro-1-02t/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SWA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "70 层主干以 6 比 1 交替使用局部和全局注意力，从 384 个专家中进行 Top-8 路由。",
       "configUrls": [
         "https://huggingface.co/XiaomiMiMo/MiMo-V2.5-Pro/blob/main/config.json"
       ],
@@ -1842,6 +2569,16 @@
       "name": "Ling 2.6 (1T)",
       "company": "InclusionAI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-ling-2-6-1t",
+      "releaseDate": "2026-04-23",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/ling-2-6-1t/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "Hybrid Attention",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "每 7 层 Lightning Attention 搭配 1 层 MLA，并用一个 MTP 层进行推测解码。",
       "configUrls": [
         "https://huggingface.co/inclusionAI/Ling-2.6-1T/blob/main/config.json"
       ],
@@ -1868,6 +2605,17 @@
       "name": "Tencent Hy3-preview (295B-A21B)",
       "company": "Tencent",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-tencent-hy3-preview-295b-a21b",
+      "releaseDate": "2026-04-23",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/tencent-hy3-preview-295b-a21b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "GQA",
+        "MoE",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "带专家偏置的 sigmoid 路由从 192 个专家中选择 8 个，并加上 1 个共享专家。",
       "configUrls": [
         "https://huggingface.co/tencent/Hy3-preview/blob/main/config.json"
       ],
@@ -1894,6 +2642,14 @@
       "name": "Granite 4.1 (30B)",
       "company": "IBM",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-granite-4-1-30b",
+      "releaseDate": "2026-04-29",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/granite-4-1-30b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "RoPE"
+      ],
+      "technicalSummary": "宽度 4,096 的稠密主干使用 SwiGLU 与 MuP 缩放，输入词嵌入和输出投影共享权重。",
       "configUrls": [
         "https://huggingface.co/ibm-granite/granite-4.1-30b/blob/main/config.json"
       ],
@@ -1920,6 +2676,17 @@
       "name": "Command A+ (218B-A25B)",
       "company": "Cohere",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-command-a-218b-a25b",
+      "releaseDate": "2026-05-20",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/command-a-218b-a25b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "MoE",
+        "RoPE",
+        "NoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "GQA 与 MoE 在同一块中并行执行，查询头与 KV 头的数量比为 16 比 1。",
       "configUrls": [
         "https://huggingface.co/CohereLabs/command-a-plus-05-2026-w4a4/blob/main/config.json"
       ],
@@ -1946,6 +2713,16 @@
       "name": "LFM2.5 (1.2B)",
       "company": "Liquid AI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-lfm2-5-1-2b",
+      "releaseDate": "2026-05-28",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/lfm2-5-1-2b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SiLU",
+        "RoPE",
+        "QK-Norm"
+      ],
+      "technicalSummary": "16 层中有 6 层使用 GQA，其余采用 LIV 卷积，前馈中间维度为 8,192。",
       "configUrls": [
         "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking/blob/main/config.json"
       ],
@@ -1955,10 +2732,10 @@
           "url": "https://www.liquid.ai/blog/lfm2-5-1-2b-thinking-on-device-reasoning-under-1gb"
         }
       ],
-      "attention": "LIV convolution blocks plus GQA",
+      "attention": "LIV convolution blocks plus GQA with QK-Norm",
       "decoder": "Dense hybrid",
       "layerMix": "10 LIV conv + 6 GQA",
-      "context": "128,000",
+      "context": "32,768",
       "scale": "1.2B parameters",
       "repo": "LiquidAI/LFM2.5-1.2B-Thinking",
       "revision": "f313478934a7612d22991f752959d7a1a8756fec",
@@ -1972,6 +2749,16 @@
       "name": "LFM2.5 (350M)",
       "company": "Liquid AI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-lfm2-5-350m",
+      "releaseDate": "2026-05-28",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/lfm2-5-350m/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SiLU",
+        "RoPE",
+        "QK-Norm"
+      ],
+      "technicalSummary": "LIV 卷积与 6 层 GQA 共同处理序列，每个序列混合层后接宽度为 4,608 的前馈网络。",
       "configUrls": [
         "https://huggingface.co/LiquidAI/LFM2.5-350M/blob/main/config.json"
       ],
@@ -1981,10 +2768,10 @@
           "url": "https://www.liquid.ai/blog/lfm2-5-350m-no-size-left-behind"
         }
       ],
-      "attention": "LIV convolution blocks plus GQA",
+      "attention": "LIV convolution blocks plus GQA with QK-Norm",
       "decoder": "Dense hybrid",
       "layerMix": "10 LIV conv + 6 GQA",
-      "context": "128,000",
+      "context": "32,768",
       "scale": "350M parameters",
       "repo": "LiquidAI/LFM2.5-350M",
       "revision": "9e6c6ccf47cd318696e137d381a7ded8fe4df09f",
@@ -1998,6 +2785,17 @@
       "name": "LFM2.5 (8B-A1B)",
       "company": "Liquid AI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-lfm2-5-8b-a1b",
+      "releaseDate": "2026-05-28",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/lfm2-5-8b-a1b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "MoE",
+        "SiLU",
+        "RoPE",
+        "QK-Norm"
+      ],
+      "technicalSummary": "LIV 卷积与 GQA 混合。前两层使用稠密前馈，后续层每次从 32 个专家中选择 4 个。",
       "configUrls": [
         "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B/blob/main/config.json"
       ],
@@ -2007,7 +2805,7 @@
           "url": "https://www.liquid.ai/blog/lfm2-5-8b-a1b"
         }
       ],
-      "attention": "LIV convolution blocks plus GQA and MoE",
+      "attention": "LIV convolution blocks plus GQA with QK-Norm and MoE",
       "decoder": "Sparse hybrid",
       "layerMix": "18 LIV conv + 6 GQA + MoE FFNs",
       "context": "128,000",
@@ -2024,6 +2822,16 @@
       "name": "JetBrains Mellum2 Thinking (12B-A2.5B)",
       "company": "JetBrains",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-jetbrains-mellum2-thinking-12b-a2-5b",
+      "releaseDate": "2026-06-01",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/jetbrains-mellum2-thinking-12b-a2-5b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SWA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "局部窗口为 1,024 个 token，全局层使用 YaRN。每个 token 激活 64 个专家中的 8 个。",
       "configUrls": [
         "https://huggingface.co/JetBrains/Mellum2-12B-A2.5B-Thinking/blob/main/config.json"
       ],
@@ -2050,6 +2858,16 @@
       "name": "Nemotron 3 Ultra (550B-A55B)",
       "company": "NVIDIA",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-nemotron-3-ultra-550b-a55b",
+      "releaseDate": "2026-06-04",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/nemotron-3-ultra-550b-a55b/",
+      "techniques": [
+        "RMSNorm",
+        "NoPE",
+        "GQA",
+        "MoE",
+        "Hybrid Attention"
+      ],
+      "technicalSummary": "108 层分为 48 个 Mamba-2 层、48 个潜在空间专家层与 12 个 GQA 层。",
       "configUrls": [
         "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B-NVFP4/blob/main/config.json"
       ],
@@ -2059,7 +2877,7 @@
           "url": "https://research.nvidia.com/labs/nemotron/files/NVIDIA-Nemotron-3-Ultra-Technical-Report.pdf"
         }
       ],
-      "attention": "Mostly Mamba-2 with a few GQA layers",
+      "attention": "Mostly Mamba-2 with a few GQA layers using NoPE",
       "decoder": "Hybrid MoE",
       "layerMix": "12 GQA + 48 Mamba-2 + 48 MoE",
       "context": "1,000,000",
@@ -2077,6 +2895,18 @@
       "name": "North Mini Code (30B-A3B)",
       "company": "Cohere",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-north-mini-code-30b-a3b",
+      "releaseDate": "2026-06-05",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/north-mini-code-30b-a3b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SWA",
+        "MoE",
+        "RoPE",
+        "NoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "注意力与专家分支并行执行。局部层使用 RoPE，全局层采用 NoPE，每次路由选择 8 个专家。",
       "configUrls": [
         "https://huggingface.co/CohereLabs/North-Mini-Code-1.0/blob/main/config.json"
       ],
@@ -2103,6 +2933,15 @@
       "name": "Kimi K2.7 Code (1T)",
       "company": "Moonshot AI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-kimi-k2-7-code",
+      "releaseDate": "2026-06-12",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/kimi-k2-7-code/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "沿用 MLA 文本主干，训练面向编程智能体的工作流程。",
       "configUrls": [
         "https://huggingface.co/moonshotai/Kimi-K2.7-Code/blob/main/config.json"
       ],
@@ -2115,7 +2954,7 @@
       "attention": "MLA",
       "decoder": "Sparse MoE",
       "layerMix": "61 MLA",
-      "context": "256,000",
+      "context": "262,144",
       "scale": "1T total, 32B active (3.2% active)",
       "repo": "moonshotai/Kimi-K2.7-Code",
       "revision": "74797c9c62378b951a1f6fcf5c4631024e9b8bef",
@@ -2129,6 +2968,16 @@
       "name": "MiniMax M3 (428B)",
       "company": "MiniMax",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-minimax-m3-428b",
+      "releaseDate": "2026-06-13",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/minimax-m3-428b/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "GQA",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "前 3 层使用稠密前馈，后 57 层结合稀疏注意力与 MoE，每个 token 使用 4 个路由专家和 1 个共享专家。",
       "configUrls": [
         "https://huggingface.co/MiniMaxAI/MiniMax-M3/blob/main/config.json"
       ],
@@ -2155,6 +3004,15 @@
       "name": "VibeThinker-3B (3B)",
       "company": "Weibo",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-vibethinker-3b",
+      "releaseDate": "2026-06-15",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/vibethinker-3b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "稠密主干采用 8 比 1 的 GQA。后训练结合课程式监督微调、强化学习与离线自蒸馏。",
       "configUrls": [
         "https://huggingface.co/WeiboAI/VibeThinker-3B/blob/main/config.json"
       ],
@@ -2181,6 +3039,17 @@
       "name": "GLM-5.2 (744B)",
       "company": "Z.ai",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-glm-5-2",
+      "releaseDate": "2026-06-17",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/glm-5-2/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "DSA",
+        "IndexShare",
+        "MoE",
+        "RoPE"
+      ],
+      "technicalSummary": "IndexShare 让后面 3 层复用一次 DSA 索引选择，减少长上下文中的重复索引计算。",
       "configUrls": [
         "https://huggingface.co/zai-org/GLM-5.2/blob/main/config.json"
       ],
@@ -2207,6 +3076,18 @@
       "name": "Laguna XS 2.1 (33B)",
       "company": "Poolside",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-laguna-xs-2-1",
+      "releaseDate": "2026-07-02",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/laguna-xs-2-1/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "QK-Norm",
+        "SWA",
+        "MoE",
+        "Attention Budgeting",
+        "RoPE"
+      ],
+      "technicalSummary": "首层为稠密层，查询头数随层变化。每个 token 从 256 个路由专家中选择 8 个，另有 1 个共享专家。",
       "configUrls": [
         "https://huggingface.co/poolside/Laguna-XS-2.1/blob/main/config.json"
       ],
@@ -2233,6 +3114,16 @@
       "name": "Soofi S (30B-A3B)",
       "company": "SOOFI Consortium",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-soofi-s-30b-a3b",
+      "releaseDate": "2026-07-10",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/soofi-s-30b-a3b/",
+      "techniques": [
+        "RMSNorm",
+        "NoPE",
+        "GQA",
+        "MoE",
+        "Hybrid Attention"
+      ],
+      "technicalSummary": "语言主干采用 Mamba-2、6 个 GQA 层和 MoE，训练数据与配方面向德语和英语。",
       "configUrls": [
         "https://huggingface.co/Soofi-Project/Soofi-S-Base/blob/main/config.json"
       ],
@@ -2259,6 +3150,18 @@
       "name": "Inkling (975B)",
       "company": "Thinking Machines Lab",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-inkling",
+      "releaseDate": "2026-07-15",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/inkling/",
+      "techniques": [
+        "RMSNorm",
+        "QK-Norm",
+        "GQA",
+        "SWA",
+        "ShortConv",
+        "MoE",
+        "MTP"
+      ],
+      "technicalSummary": "局部与全局 GQA 按 5 比 1 排列，使用可学习的相对位置偏置，每个解码层加入 4 个短卷积。",
       "configUrls": [
         "https://huggingface.co/thinkingmachines/Inkling/blob/main/config.json"
       ],
@@ -2285,9 +3188,21 @@
       "name": "BTL-3 (27B)",
       "company": "Bad Theory Labs",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-btl-3-27b",
+      "releaseDate": "2026-07-20",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/btl-3-27b/",
+      "techniques": [
+        "RMSNorm",
+        "Hybrid Attention",
+        "GQA",
+        "Gated Attention",
+        "QK-Norm",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "用秩为 32 的 LoRA 适配器更新注意力、DeltaNet 和前馈投影，保留基座的 64 层混合结构。",
       "configUrls": [],
       "primaryLinks": [],
-      "attention": "3:1 Gated DeltaNet and Gated Attention",
+      "attention": "3:1 Gated DeltaNet and gated attention with GQA",
       "decoder": "Dense hybrid",
       "layerMix": "16 gated attention + 48 DeltaNet",
       "context": "262,144",
@@ -2306,6 +3221,15 @@
       "name": "Antares (1B)",
       "company": "Cisco",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-antares-1b",
+      "releaseDate": "2026-07-21",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/antares-1b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "GQA 与 RoPE 搭配 MuP 缩放，输入词嵌入和输出投影共享权重。后训练采用 SFT 与 GRPO。",
       "configUrls": [
         "https://huggingface.co/fdtn-ai/antares-1b/blob/main/config.json"
       ],
@@ -2333,6 +3257,18 @@
       "name": "Laguna S 2.1 (118B)",
       "company": "Poolside",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-laguna-s-2-1",
+      "releaseDate": "2026-07-21",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/laguna-s-2-1/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "QK-Norm",
+        "SWA",
+        "MoE",
+        "Attention Budgeting",
+        "RoPE"
+      ],
+      "technicalSummary": "首层为稠密层，查询头数随层变化。每个 token 从 256 个路由专家中选择 10 个，另有 1 个共享专家。",
       "configUrls": [
         "https://huggingface.co/poolside/Laguna-S-2.1/blob/main/config.json"
       ],
@@ -2359,6 +3295,19 @@
       "name": "Motif 3 Beta (314B)",
       "company": "Motif Technologies",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-motif-3-beta",
+      "releaseDate": "2026-07-21",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/motif-3-beta/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "SWA",
+        "mHC",
+        "MoE",
+        "PolyNorm",
+        "RoPE",
+        "MTP"
+      ],
+      "technicalSummary": "GDLA 结合潜在投影与滑动窗口，每个专家输出使用 PolyNorm，再合并路由和共享专家的结果。",
       "configUrls": [
         "https://huggingface.co/Motif-Technologies/Motif-3-Beta/blob/main/config.json"
       ],
@@ -2380,6 +3329,16 @@
       "name": "Nanbeige 4.2 (3B)",
       "company": "BOSS Zhipin",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-nanbeige-4-2-3b",
+      "releaseDate": "2026-07-21",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/nanbeige-4-2-3b/",
+      "techniques": [
+        "RMSNorm",
+        "Looped Transformer",
+        "GQA",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "同一组 22 层 GQA 主干执行两轮，每个 token 共经历 44 次块调用。",
       "configUrls": [
         "https://huggingface.co/Nanbeige/Nanbeige4.2-3B/blob/main/config.json"
       ],
@@ -2406,6 +3365,19 @@
       "name": "Solar Open 2 (250B)",
       "company": "Upstage",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-solar-open-2",
+      "releaseDate": "2026-07-22",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/solar-open-2/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "Gated Attention",
+        "Hybrid Attention",
+        "ShortConv",
+        "NoPE",
+        "MoE",
+        "SiLU"
+      ],
+      "technicalSummary": "KDA 层使用核宽为 4 的短卷积，配合采用 NoPE 的门控 GQA。每次选择 8 个路由专家及 1 个共享专家。",
       "configUrls": [
         "https://huggingface.co/upstage/Solar-Open2-250B/blob/main/config.json"
       ],
@@ -2432,6 +3404,20 @@
       "name": "Kimi K3 (2.8T)",
       "company": "Moonshot AI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-kimi-k3",
+      "releaseDate": "2026-07-27",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/kimi-k3/",
+      "techniques": [
+        "RMSNorm",
+        "NoPE",
+        "MLA",
+        "Gated Attention",
+        "Hybrid Attention",
+        "ShortConv",
+        "Attention Residuals",
+        "LatentMoE",
+        "MoE"
+      ],
+      "technicalSummary": "KDA 与门控 MLA 搭配 8 组块级注意力残差，Stable LatentMoE 每次从 896 个路由专家中选择 16 个。",
       "configUrls": [
         "https://huggingface.co/moonshotai/Kimi-K3/blob/main/config.json"
       ],
@@ -2458,6 +3444,19 @@
       "name": "Ling 3.0 Flash (124B)",
       "company": "InclusionAI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-ling-3-0-flash",
+      "releaseDate": "2026-08-04",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/ling-3-0-flash/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "Gated Attention",
+        "Hybrid Attention",
+        "ShortConv",
+        "MoE",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "KDA 使用细粒度对角门控，搭配门控 MLA、共享专家及一个 MTP 层。",
       "configUrls": [
         "https://huggingface.co/inclusionAI/Ling-3.0-flash/blob/main/config.json"
       ],
@@ -2484,6 +3483,19 @@
       "name": "Muse Glimmer (30B)",
       "company": "Meta",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-muse-glimmer-30b",
+      "releaseDate": "2026-08-10",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/muse-glimmer-30b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "QK-Norm",
+        "SWA",
+        "Gated Attention",
+        "NoPE",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "仅 2,048-token 的局部层使用 RoPE，全局层采用 NoPE，注意力输出在投影前经过门控。",
       "configUrls": [
         "https://huggingface.co/meta-models/Muse-Glimmer-30B/blob/main/config.json"
       ],
@@ -2510,6 +3522,17 @@
       "name": "Nemotron 3.5 Lightning (30B-A3B)",
       "company": "NVIDIA",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-nemotron-3-5-lightning-30b-a3b",
+      "releaseDate": "2026-08-11",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/nemotron-3-5-lightning-30b-a3b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "MoE",
+        "Hybrid Attention",
+        "MTP",
+        "NoPE"
+      ],
+      "technicalSummary": "52 层混合主干配备共享的 MTP 预测器，其中同时包含 GQA 和专家前馈。",
       "configUrls": [
         "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4/blob/main/config.json"
       ],
@@ -2519,7 +3542,7 @@
           "url": "https://research.nvidia.com/labs/nemotron/files/NVIDIA-Nemotron-3.5-Super-and-Lightning-Technical-Report.pdf"
         }
       ],
-      "attention": "Mostly Mamba-2 with six GQA layers",
+      "attention": "Mostly Mamba-2 with six GQA layers using NoPE",
       "decoder": "Hybrid MoE",
       "layerMix": "6 GQA + 23 Mamba-2 + 23 MoE; GQA + MoE MTP predictor",
       "context": "1,048,576",
@@ -2537,14 +3560,27 @@
       "name": "Qwen3.8 (27B)",
       "company": "Alibaba Cloud",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-qwen3-8-27b",
+      "releaseDate": "2026-08-14",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-8-27b/",
+      "techniques": [
+        "RMSNorm",
+        "Hybrid Attention",
+        "GQA",
+        "Gated Attention",
+        "QK-Norm",
+        "RoPE",
+        "SiLU",
+        "MTP"
+      ],
+      "technicalSummary": "64 层按 3 比 1 混合门控 DeltaNet 与门控注意力，使用部分 RoPE，并增加一层 MTP。",
       "configUrls": [
         "https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/config.json"
       ],
       "primaryLinks": [],
-      "attention": "3:1 Gated DeltaNet and Gated Attention",
+      "attention": "3:1 Gated DeltaNet and gated attention with GQA",
       "decoder": "Dense hybrid",
       "layerMix": "16 gated attention + 48 DeltaNet",
-      "context": "262,144",
+      "context": "262,144 native (1,000,000 with YaRN)",
       "scale": "27B parameters",
       "repo": "Qwen/Qwen3.8-27B",
       "revision": "1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0",
@@ -2558,6 +3594,21 @@
       "name": "Ornith 1.5 (35B-A3B)",
       "company": "Ornith",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-ornith-1-5-35b-a3b",
+      "releaseDate": "2026-08-23",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/ornith-1-5-35b-a3b/",
+      "techniques": [
+        "RMSNorm",
+        "Hybrid Attention",
+        "GQA",
+        "Gated Attention",
+        "QK-Norm",
+        "RoPE",
+        "ShortConv",
+        "SiLU",
+        "MoE",
+        "MTP"
+      ],
+      "technicalSummary": "40 层混合解码器结合门控 DeltaNet 和门控注意力，每个 token 选择 8 个路由专家和 1 个共享专家。",
       "configUrls": [
         "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B/blob/main/config.json"
       ],
@@ -2570,7 +3621,7 @@
       "attention": "3:1 Gated DeltaNet and Gated Attention",
       "decoder": "Sparse hybrid",
       "layerMix": "10 gated attention + 30 DeltaNet",
-      "context": "262,144",
+      "context": "262,144 native (1,000,000 with YaRN)",
       "scale": "35B total, 3B active (8.6% active)",
       "repo": "ornith-ai/Ornith-1.5-35B-A3B",
       "revision": "10fbf86fed7ecee4a061f8b499a618f46001cac1",
@@ -2584,6 +3635,20 @@
       "name": "GLM-5.3-Flash (320B)",
       "company": "Z.ai",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-glm-5-3-flash",
+      "releaseDate": "2026-08-26",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/glm-5-3-flash/",
+      "techniques": [
+        "RMSNorm",
+        "Hybrid Attention",
+        "ShortConv",
+        "MLA",
+        "DSA",
+        "NoPE",
+        "mHC",
+        "MoE",
+        "MTP"
+      ],
+      "technicalSummary": "34 层 KDA 和 11 层稀疏 MLA 共享四路 mHC 残差流，KDA 对 Q、K 做 L2 归一化。",
       "configUrls": [
         "https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/config.json"
       ],
@@ -2593,7 +3658,7 @@
           "url": "https://arxiv.org/pdf/2602.15763"
         }
       ],
-      "attention": "3:1 Kimi Delta Attention and MLA with DeepSeek Sparse Attention",
+      "attention": "3:1 Kimi Delta Attention (Q/K L2 normalization) and MLA with DeepSeek Sparse Attention",
       "decoder": "Sparse hybrid",
       "layerMix": "34 KDA + 11 MLA/DSA + 1 MTP layer",
       "context": "1,048,576",
@@ -2610,6 +3675,23 @@
       "name": "Qwen3.8-Flash-Next (125B-A6B)",
       "company": "Alibaba Cloud",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-qwen3-8-flash-next-125b-a6b",
+      "releaseDate": "2026-08-26",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/qwen3-8-flash-next-125b-a6b/",
+      "techniques": [
+        "RMSNorm",
+        "Hybrid Attention",
+        "Qwen Sparse Attention",
+        "Gated Residuals",
+        "GQA",
+        "Gated Attention",
+        "PLE",
+        "MoE",
+        "QK-Norm",
+        "RoPE",
+        "SiLU",
+        "MTP"
+      ],
+      "technicalSummary": "以微块 QSA 进行稀疏注意力选择，另设四路门控残差，并在第 2 层引入哈希 N-gram 嵌入。",
       "configUrls": [
         "https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/config.json"
       ],
@@ -2622,7 +3704,7 @@
       "attention": "3:1 Gated DeltaNet and Qwen Sparse Attention (QSA)",
       "decoder": "Sparse hybrid",
       "layerMix": "12 QSA + 36 DeltaNet",
-      "context": "262,144",
+      "context": "262,144 native (1,000,000 with YaRN)",
       "scale": "125B core, 6B active (4.8% active); plus 51B n-gram embeddings and 4B MTP",
       "repo": "Qwen/Qwen3.8-Flash-Next",
       "revision": "de4b8e4d43b917e7706784d8bb445c9af86a3540",
@@ -2636,6 +3718,21 @@
       "name": "Tencent Hy4-preview (770B-A49B)",
       "company": "Tencent",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-tencent-hy4-preview-770b-a49b",
+      "releaseDate": "2026-08-28",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/tencent-hy4-preview-770b-a49b/",
+      "techniques": [
+        "RMSNorm",
+        "mHC",
+        "MLA",
+        "DSA",
+        "IndexShare",
+        "Gated Attention",
+        "MoE",
+        "MTP",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "DSA 每次最多选 2,048 个位置，索引可跨层复用，四路 iHC 负责残差混合。",
       "configUrls": [
         "https://huggingface.co/tencent/Hy4-preview/blob/main/config.json"
       ],
@@ -2657,6 +3754,18 @@
       "name": "DeepSeek V4.1-Flash (552B)",
       "company": "DeepSeek",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-deepseek-v4-1-flash",
+      "releaseDate": "2026-09-10",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/deepseek-v4-1-flash/",
+      "techniques": [
+        "RMSNorm",
+        "mHC",
+        "KV Sharing",
+        "SWA",
+        "MoE",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "解码器从编码器末端取得全局 KV。压缩注意力与滑动窗口配合，四路 mHC 混合残差信息。",
       "configUrls": [
         "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/config.json"
       ],
@@ -2683,6 +3792,20 @@
       "name": "Step-5 Preview (600B)",
       "company": "StepFun",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-step-5-preview-600b",
+      "releaseDate": "2026-09-20",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/step-5-preview-600b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SWA",
+        "QK-Norm",
+        "Gated Attention",
+        "MoE",
+        "RoPE",
+        "SiLU",
+        "MTP"
+      ],
+      "technicalSummary": "稀疏注意力以 8 个 token 为块进行 Top-512 索引，前 3 层及最后一层使用稠密前馈。",
       "configUrls": [],
       "primaryLinks": [
         {
@@ -2707,6 +3830,18 @@
       "name": "Xiaomi MiMo-V2.6-Flash-RL (309B)",
       "company": "Xiaomi",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-xiaomi-mimo-v2-6-flash-rl-309b",
+      "releaseDate": "2026-09-21",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/xiaomi-mimo-v2-6-flash-rl-309b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SWA",
+        "MoE",
+        "RoPE",
+        "SiLU",
+        "MTP"
+      ],
+      "technicalSummary": "局部窗口为 128 个 token。首层使用稠密前馈，稀疏层从 256 个专家中选择 8 个。",
       "configUrls": [
         "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL/blob/main/config.json"
       ],
@@ -2733,6 +3868,18 @@
       "name": "Xiaomi MiMo-V2.6-Pro-RL (1.02T)",
       "company": "Xiaomi",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-xiaomi-mimo-v2-6-pro-rl-1-02t",
+      "releaseDate": "2026-09-21",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/xiaomi-mimo-v2-6-pro-rl-1-02t/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SWA",
+        "MoE",
+        "RoPE",
+        "SiLU",
+        "MTP"
+      ],
+      "technicalSummary": "局部层与全局层按 6 比 1 排列，首层使用稠密前馈，后续稀疏层从 384 个专家中选择 8 个。",
       "configUrls": [
         "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL/blob/main/config.json"
       ],
@@ -2759,6 +3906,20 @@
       "name": "Ember-1 (2.8T)",
       "company": "Fireworks AI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-ember-1",
+      "releaseDate": "2026-09-23",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/ember-1/",
+      "techniques": [
+        "RMSNorm",
+        "NoPE",
+        "MLA",
+        "Gated Attention",
+        "Hybrid Attention",
+        "ShortConv",
+        "Attention Residuals",
+        "LatentMoE",
+        "MoE"
+      ],
+      "technicalSummary": "1 个稠密层后接 92 个 MoE 层，沿用块级注意力残差和 Stable LatentMoE。",
       "configUrls": [],
       "primaryLinks": [
         {
@@ -2784,6 +3945,18 @@
       "name": "Naive-N0.5-Flash (309B)",
       "company": "NaiveAI",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-naive-n0-5-flash-309b",
+      "releaseDate": "2026-09-27",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/naive-n0-5-flash-309b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SWA",
+        "DSA",
+        "MoE",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "128-token 局部窗口与 Top-2,048 稀疏选择配合，DSA 用 16 个索引头筛选历史位置。",
       "configUrls": [
         "https://huggingface.co/NaiveAI/Naive-N0.5-Flash/blob/main/config.json"
       ],
@@ -2810,6 +3983,19 @@
       "name": "Kolibri-1 (78B)",
       "company": "Aleph Alpha",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-kolibri-1-78b",
+      "releaseDate": "2026-10-03",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/kolibri-1-78b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SWA",
+        "MoE",
+        "QK-Norm",
+        "RoPE",
+        "NoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "局部层用 RoPE，全局层用 NoPE，采用夹心 RMSNorm，每次选择 6 个路由专家及 1 个共享专家。",
       "configUrls": [
         "https://huggingface.co/Aleph-Alpha/Kolibri-1/blob/main/config.json"
       ],
@@ -2836,6 +4022,21 @@
       "name": "Muse Spark Open (816B-A42B)",
       "company": "Meta",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-muse-spark-open-816b-a42b",
+      "releaseDate": "2026-10-15",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/muse-spark-open-816b-a42b/",
+      "techniques": [
+        "RMSNorm",
+        "MoE",
+        "LatentMoE",
+        "GQA",
+        "Gated Attention",
+        "SWA",
+        "QK-Norm",
+        "RoPE",
+        "NoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "路由分支从 8,192 维压缩至 4,096 维，每次选择 8 个专家，各专家的输出先归一化再合并。",
       "configUrls": [
         "https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B/blob/main/config.json"
       ],
@@ -2858,6 +4059,18 @@
       "name": "Nemotron 3.5 Super VL (120B-A12B)",
       "company": "NVIDIA",
       "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-nemotron-3-5-super-vl-120b-a12b",
+      "releaseDate": "2026-10-15",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/nemotron-3-5-super-vl-120b-a12b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "MoE",
+        "LatentMoE",
+        "Hybrid Attention",
+        "MTP",
+        "NoPE"
+      ],
+      "technicalSummary": "每次在 1,024 维空间内选择 512 个专家中的 22 个，共享专家则处理完整的 4,096 维表示。",
       "configUrls": [
         "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4/blob/main/config.json"
       ],
@@ -2867,7 +4080,7 @@
           "url": "https://research.nvidia.com/labs/nemotron/files/NVIDIA-Nemotron-3.5-Super-and-Lightning-Technical-Report.pdf"
         }
       ],
-      "attention": "Mostly Mamba-2 with eight GQA layers",
+      "attention": "Mostly Mamba-2 with eight GQA layers using NoPE",
       "decoder": "Hybrid MoE",
       "layerMix": "8 GQA + 40 Mamba-2 + 40 LatentMoE; GQA + MoE MTP predictor",
       "context": "1,048,576",
@@ -2879,6 +4092,887 @@
       "modelType": "nemotron_h_omni",
       "error": null,
       "snapshotNote": "Per-weight quantization maps omitted from visualization snapshot: quantization_config. All architecture fields retained; full pinned config is linked."
+    },
+    {
+      "id": "instella-moe-16b-a3b",
+      "name": "Instella-MoE (16B-A3B)",
+      "company": "AMD",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-instella-moe-16b-a3b",
+      "releaseDate": "2026-07-24",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/instella-moe-16b-a3b/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "Gated Attention",
+        "MoE",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "FarSkip-Collective 把块输入直接送到专家，使路由结果的合并可以与下一层注意力重叠。",
+      "configUrls": [
+        "https://huggingface.co/amd/Instella-MoE-16B-A3B-Base/blob/main/config.json"
+      ],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://arxiv.org/abs/2609.00791"
+        }
+      ],
+      "attention": "Gated MLA with partial RoPE",
+      "decoder": "Sparse MoE",
+      "layerMix": "27 gated MLA (1 dense FFN + 26 MoE)",
+      "context": "65,536",
+      "scale": "16B total, 2.8B active (17.5% active)",
+      "repo": "amd/Instella-MoE-16B-A3B-Base",
+      "configPath": "instella-moe-16b-a3b.json",
+      "error": null,
+      "revision": "6a015ae67227a304a899bf34dafbbe8af43df4a1",
+      "configUrl": "https://huggingface.co/amd/Instella-MoE-16B-A3B-Base/blob/6a015ae67227a304a899bf34dafbbe8af43df4a1/config.json",
+      "modelType": "deepseek_v3"
+    },
+    {
+      "id": "aliceai-foundation-80b-a3b-base",
+      "name": "AliceAI-Foundation (80B-A3B-Base)",
+      "company": "Yandex",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-aliceai-foundation-80b-a3b-base",
+      "releaseDate": "2026-09-21",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/aliceai-foundation-80b-a3b-base/",
+      "techniques": [
+        "RMSNorm",
+        "Hybrid Attention",
+        "GQA",
+        "Gated Attention",
+        "Attention Residuals",
+        "MoE",
+        "MTP"
+      ],
+      "technicalSummary": "块级注意力残差学习如何组合早期块的输出，KDA 与门控 GQA 交替，每次激活 10 个路由专家。",
+      "configUrls": [
+        "https://huggingface.co/yandex/AliceAI-Foundation-80B-A3B-Base/blob/main/config.json"
+      ],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://arxiv.org/abs/2611.34529"
+        }
+      ],
+      "attention": "Kimi Delta Attention and gated GQA with 16 query heads and 2 KV heads",
+      "decoder": "Sparse hybrid",
+      "layerMix": "36 Kimi Delta Attention + 12 gated GQA, plus 1 MTP layer",
+      "context": "262,144",
+      "scale": "80B total, 3B active (3.8% active)",
+      "repo": "yandex/AliceAI-Foundation-80B-A3B-Base",
+      "configPath": "aliceai-foundation-80b-a3b-base.json",
+      "error": null,
+      "revision": "6feae06f7971c4e3c739c9630f3d22a058030643",
+      "configUrl": "https://huggingface.co/yandex/AliceAI-Foundation-80B-A3B-Base/blob/6feae06f7971c4e3c739c9630f3d22a058030643/config.json",
+      "modelType": "alice_ai"
+    },
+    {
+      "id": "ling-3-1-flash",
+      "name": "Ling 3.1 Flash (560B)",
+      "company": "InclusionAI",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-ling-3-1-flash",
+      "releaseDate": "2026-10-13",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/ling-3-1-flash/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "Gated Attention",
+        "Hybrid Attention",
+        "ShortConv",
+        "MoE",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "前 4 层使用稠密前馈。门控 MLA 将查询压缩至 1,536 维，KV 压缩至 512 维。",
+      "configUrls": [
+        "https://huggingface.co/inclusionAI/Ling-3.1-flash/blob/main/config.json"
+      ],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://huggingface.co/inclusionAI/Ling-3.1-flash"
+        }
+      ],
+      "attention": "7:1 Kimi Delta Attention and gated MLA",
+      "decoder": "Sparse hybrid",
+      "layerMix": "63 Kimi Delta Attention + 9 gated MLA + 1 MTP layer",
+      "context": "1M reported; 262,144 in config",
+      "scale": "560B total, 25B active (4.5% active)",
+      "repo": "inclusionAI/Ling-3.1-flash",
+      "configPath": "ling-3-1-flash.json",
+      "error": null,
+      "revision": "c252f7838ab7192c982ec503f3a32b32bad0bd1f",
+      "configUrl": "https://huggingface.co/inclusionAI/Ling-3.1-flash/blob/c252f7838ab7192c982ec503f3a32b32bad0bd1f/config.json",
+      "modelType": "bailing_hybrid"
+    },
+    {
+      "id": "reflection-beam-501b",
+      "name": "Reflection Beam (501B)",
+      "company": "Reflection",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-reflection-beam-501b",
+      "releaseDate": "2026-10-16",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/reflection-beam-501b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SWA",
+        "Gated Attention",
+        "MoE",
+        "QK-Norm",
+        "RoPE",
+        "NoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "局部层在 512-token 窗口使用 RoPE，全局层使用 NoPE，并对最终 logits 应用阈值为 30 的软截断。",
+      "configUrls": [
+        "https://huggingface.co/reflection/Beam-1.0-501B-A23B/blob/main/config.json"
+      ],
+      "primaryLinks": [],
+      "attention": "Gated GQA with QK-Norm and sliding-window/global attention",
+      "decoder": "Sparse MoE",
+      "layerMix": "43 sliding-window + 9 global GQA",
+      "context": "1,048,576",
+      "scale": "501.3B total, 23.4B active (4.7% active)",
+      "repo": "reflection/Beam-1.0-501B-A23B",
+      "configPath": "reflection-beam-501b.json",
+      "error": null,
+      "revision": "c44fcf32af1019a6d7761d9bf3488dfec85d0b82",
+      "configUrl": "https://huggingface.co/reflection/Beam-1.0-501B-A23B/blob/c44fcf32af1019a6d7761d9bf3488dfec85d0b82/config.json",
+      "modelType": "beam"
+    },
+    {
+      "id": "dory1-0-4b",
+      "name": "Dory1.0 (4B)",
+      "company": "NVIDIA",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-dory1-0-4b",
+      "releaseDate": "2026-10-16",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/dory1-0-4b/",
+      "techniques": [
+        "Looped Transformer",
+        "GQA",
+        "SWA",
+        "Gated Attention",
+        "QK-Norm",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "中间 20 个块共用权重执行两轮，每轮重新接收前缀栈的输出。36 组独立权重共执行 56 次。",
+      "configUrls": [
+        "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16/blob/main/config.json"
+      ],
+      "primaryLinks": [],
+      "attention": "Gated GQA; 3:1 sliding-window/full, RoPE",
+      "decoder": "Dense",
+      "layerMix": "8 input + 20 shared × 2 passes + 8 output (56 applications)",
+      "context": "262,144",
+      "scale": "4B parameters",
+      "repo": "nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16",
+      "configPath": "dory1-0-4b.json",
+      "error": null,
+      "revision": "ee517dd388a9b348890ae1e00dacc5eb4d0c750d",
+      "configUrl": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16/blob/ee517dd388a9b348890ae1e00dacc5eb4d0c750d/config.json",
+      "modelType": "dory"
+    },
+    {
+      "id": "recursive-flint-40b-a2-5b",
+      "name": "Recursive Flint (40B-A2.5B)",
+      "company": "Recursive",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-recursive-flint-40b-a2-5b",
+      "releaseDate": "2026-10-18",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/recursive-flint-40b-a2-5b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SWA",
+        "MoE",
+        "QK-Norm",
+        "RoPE",
+        "NoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "GQA 使用可学习的 attention sink。局部注意力覆盖当前及之前的 512 个 token，全局层采用 NoPE。",
+      "configUrls": [
+        "https://huggingface.co/RecursiveSI/flint/blob/main/config.json"
+      ],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://recursive.com/updates/introducing-recursive-flint"
+        }
+      ],
+      "attention": "GQA with QK-Norm, learned attention sinks, and sliding-window/global attention",
+      "decoder": "Sparse MoE",
+      "layerMix": "35 sliding-window + 14 global GQA",
+      "context": "262,144 configured; 512k supported",
+      "scale": "39.8B total, 2.5B active (6.3% active)",
+      "repo": "RecursiveSI/flint",
+      "configPath": "recursive-flint-40b-a2-5b.json",
+      "error": null,
+      "revision": "2a247be0c0aec895ccb0ac7ca92229ec6df37288",
+      "configUrl": "https://huggingface.co/RecursiveSI/flint/blob/2a247be0c0aec895ccb0ac7ca92229ec6df37288/config.json",
+      "modelType": "flint"
+    },
+    {
+      "id": "minimax-m3-1-flash-428b",
+      "name": "MiniMax M3.1-Flash (428B)",
+      "company": "MiniMax",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-minimax-m3-1-flash-428b",
+      "releaseDate": "2026-10-19",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/minimax-m3-1-flash-428b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "QK-Norm",
+        "MoE",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "全部 60 层都使用稀疏注意力。前 3 层的前馈为稠密结构，后 57 层使用路由专家及共享专家。",
+      "configUrls": [
+        "https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/blob/main/config.json"
+      ],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://arxiv.org/abs/2606.13392"
+        }
+      ],
+      "attention": "GQA with QK-Norm and MiniMax Sparse Attention",
+      "decoder": "Sparse MoE",
+      "layerMix": "60 MiniMax Sparse Attention; 3 dense FFN + 57 MoE",
+      "context": "1,048,576",
+      "scale": "428B total, 23B active (5.4% active)",
+      "repo": "MiniMaxAI/MiniMax-M3.1-Flash",
+      "configPath": "minimax-m3-1-flash-428b.json",
+      "error": null,
+      "revision": "ce7f4df87d2e05262f5775f373dac4772f134041",
+      "configUrl": "https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/blob/ce7f4df87d2e05262f5775f373dac4772f134041/config.json",
+      "modelType": "minimax_m3_vl"
+    },
+    {
+      "id": "domyn-edge-3-93b",
+      "name": "Domyn Edge (3.93B)",
+      "company": "Domyn",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-domyn-edge-3-93b",
+      "releaseDate": "2026-10-20",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/domyn-edge-3-93b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SWA",
+        "RoPE",
+        "NoPE",
+        "QK-Norm",
+        "SiLU"
+      ],
+      "technicalSummary": "局部和全局注意力的头维度分别为 64 和 256，只有局部层使用 RoPE。QK-Norm 仅为 K 学习缩放系数。",
+      "configUrls": [
+        "https://huggingface.co/domyn/Domyn-Edge-Base/blob/main/config.json"
+      ],
+      "primaryLinks": [],
+      "attention": "GQA with 32 query heads and 8 KV heads. Local layers use 64-dimensional heads with RoPE and look back 1,024 tokens. Global layers use 256-dimensional heads and NoPE.",
+      "decoder": "Dense",
+      "layerMix": "24 sliding-window + 12 global GQA",
+      "context": "262,144",
+      "scale": "3.93B parameters",
+      "repo": "domyn/Domyn-Edge-Base",
+      "configPath": "domyn-edge-3-93b.json",
+      "error": null,
+      "revision": "cb83e2679837fc223bb9f5318f43880db980e0a4",
+      "configUrl": "https://huggingface.co/domyn/Domyn-Edge-Base/blob/cb83e2679837fc223bb9f5318f43880db980e0a4/config.json",
+      "modelType": "domynedge"
+    },
+    {
+      "id": "nanbeige-4-3-33b",
+      "name": "Nanbeige 4.3 (33B)",
+      "company": "BOSS Zhipin",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-nanbeige-4-3-33b",
+      "releaseDate": "2026-10-24",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/nanbeige-4-3-33b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "52 个独立层各有 56 个查询头和 8 个 KV 头，输入词嵌入和输出投影分别学习。",
+      "configUrls": [
+        "https://huggingface.co/Nanbeige/Nanbeige4.3-33B/blob/main/config.json"
+      ],
+      "primaryLinks": [],
+      "attention": "GQA with RoPE",
+      "decoder": "Dense",
+      "layerMix": "52 GQA",
+      "context": "524,288",
+      "scale": "33B parameters",
+      "repo": "Nanbeige/Nanbeige4.3-33B",
+      "configPath": "nanbeige-4-3-33b.json",
+      "error": null,
+      "revision": "df919e1e2cf077a22204c78b6c826bf3db18bc08",
+      "configUrl": "https://huggingface.co/Nanbeige/Nanbeige4.3-33B/blob/df919e1e2cf077a22204c78b6c826bf3db18bc08/config.json",
+      "modelType": "llama"
+    },
+    {
+      "id": "lfm3-1-7b",
+      "name": "LFM3 (1.7B)",
+      "company": "Liquid AI",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-lfm3-1-7b",
+      "releaseDate": "2026-10-27",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/lfm3-1-7b/",
+      "techniques": [
+        "RMSNorm",
+        "ShortConv",
+        "GQA",
+        "SWA",
+        "Gated Attention",
+        "QK-Norm",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "短卷积核宽为 7，局部 GQA 窗口为 256 个 token，全局层对一半头维度使用 RoPE。",
+      "configUrls": [
+        "https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/config.json"
+      ],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://huggingface.co/blog/LiquidAI/lfm3"
+        }
+      ],
+      "attention": "ShortConv plus gated GQA with QK-Norm and sliding-window/global attention",
+      "decoder": "Dense hybrid",
+      "layerMix": "13 ShortConv + 5 sliding-window + 6 global GQA",
+      "context": "262,144",
+      "scale": "1.73B parameters",
+      "repo": "LiquidAI/LFM3-1.7B",
+      "configPath": "lfm3-1-7b.json",
+      "error": null,
+      "revision": "1da06bec6a819da10b54c67e5c90972b46d81871",
+      "configUrl": "https://huggingface.co/LiquidAI/LFM3-1.7B/blob/1da06bec6a819da10b54c67e5c90972b46d81871/config.json",
+      "modelType": "lfm3"
+    },
+    {
+      "id": "mistral-large-4",
+      "name": "Mistral Large 4 (1T)",
+      "company": "Mistral AI",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-mistral-large-4",
+      "releaseDate": "2026-10-29",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/mistral-large-4/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "DSA",
+        "IndexShare",
+        "KV Sharing",
+        "MoE",
+        "RoPE",
+        "NoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "最多选取 2,048 个历史位置，稀疏索引与 KV 可跨层共享。每 3 个 LeRoPE 层搭配 1 个 NoPE 层。",
+      "configUrls": [
+        "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/config.json"
+      ],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/main/assets/technical_report.pdf"
+        }
+      ],
+      "attention": "MLA with modified DeepSeek Sparse Attention, index reuse, and KV sharing",
+      "decoder": "Sparse MoE",
+      "layerMix": "72 MLA/DSA",
+      "context": "1,048,576",
+      "scale": "1T total, 52B active (5.2% active)",
+      "repo": "mistralai/Mistral-Large-4-1T-A52B",
+      "configPath": "mistral-large-4.json",
+      "error": null,
+      "revision": "6c0166e17ab8a3d504ff1553804abec9fb0993dc",
+      "configUrl": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/6c0166e17ab8a3d504ff1553804abec9fb0993dc/config.json",
+      "modelType": "mistral_large4"
+    },
+    {
+      "id": "longcat-2-5-1-6t-a48b",
+      "name": "LongCat-2.5 (1.6T-A48B)",
+      "company": "Meituan",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-longcat-2-5-1-6t-a48b",
+      "releaseDate": "2026-11-02",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/longcat-2-5-1-6t-a48b/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "MoE",
+        "IndexShare",
+        "RoPE",
+        "SiLU",
+        "MTP"
+      ],
+      "technicalSummary": "每对注意力子层复用一次 Top-2,048 选择。Shortcut MoE 可在学习型专家与恒等专家间路由。",
+      "configUrls": [
+        "https://huggingface.co/meituan-longcat/LongCat-2.5/blob/main/config.json"
+      ],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://longcat.ai/blog/longcat-2.5"
+        }
+      ],
+      "attention": "MLA with LongCat Sparse Attention (LSA) and cross-layer index reuse",
+      "decoder": "Sparse MoE",
+      "layerMix": "38 blocks / 76 MLA + LSA sublayers",
+      "context": "524,288",
+      "scale": "1.6T total, ~48B active (3% active)",
+      "repo": "meituan-longcat/LongCat-2.5",
+      "configPath": "longcat-2-5-1-6t-a48b.json",
+      "error": null,
+      "revision": "60032d966e6369b822f0e61d2eff01368d38b111",
+      "configUrl": "https://huggingface.co/meituan-longcat/LongCat-2.5/blob/60032d966e6369b822f0e61d2eff01368d38b111/config.json",
+      "modelType": "pro_v"
+    },
+    {
+      "id": "kimi-k3-1-pro",
+      "name": "Kimi K3.1 Pro (2.8T)",
+      "company": "Moonshot AI",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-kimi-k3-1-pro",
+      "releaseDate": "2026-11-04",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/kimi-k3-1-pro/",
+      "techniques": [
+        "RMSNorm",
+        "NoPE",
+        "MLA",
+        "DSA",
+        "Gated Attention",
+        "Hybrid Attention",
+        "ShortConv",
+        "Attention Residuals",
+        "LatentMoE",
+        "MoE"
+      ],
+      "technicalSummary": "KDA 搭配门控稀疏 MLA，DSA 用 32 个索引头选择最多 2,048 个位置，随后由潜在空间专家处理。",
+      "configUrls": [
+        "https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/main/config.json"
+      ],
+      "primaryLinks": [],
+      "attention": "Kimi Delta Attention and Gated MLA with DeepSeek Sparse Attention and NoPE",
+      "decoder": "Sparse hybrid",
+      "layerMix": "69 KDA + 24 Gated DSA",
+      "context": "1,048,576",
+      "scale": "2.8T total, 104B active (3.7% active)",
+      "repo": "moonshotai/Kimi-K3.1-Pro",
+      "configPath": "kimi-k3-1-pro.json",
+      "error": null,
+      "revision": "80aff651e9b2d2f5b9f70f92a0a7a77054418e16",
+      "configUrl": "https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/80aff651e9b2d2f5b9f70f92a0a7a77054418e16/config.json",
+      "modelType": "kimi_k31"
+    },
+    {
+      "id": "ernie-5-5-flash-base",
+      "name": "ERNIE 5.5 Flash Base (280B)",
+      "company": "Baidu",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-ernie-5-5-flash-base",
+      "releaseDate": "2026-11-05",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/ernie-5-5-flash-base/",
+      "techniques": [
+        "RMSNorm",
+        "CSA/HCA",
+        "MLA",
+        "DSA",
+        "Gated Attention",
+        "QK-Norm",
+        "mHC",
+        "LatentMoE",
+        "MoE",
+        "MTP",
+        "RoPE"
+      ],
+      "technicalSummary": "HCA 与稀疏 MLA 通过四路 mHC 连接，潜在空间专家使用双路路由，ECHO 复用最后一层进行多 token 预测。",
+      "configUrls": [
+        "https://huggingface.co/baidu/ERNIE-5.5-Flash-Base/blob/main/config.json"
+      ],
+      "primaryLinks": [],
+      "attention": "Gated HCA and MLA with DeepSeek Sparse Attention, VHA, and QK-Norm",
+      "decoder": "Sparse MoE",
+      "layerMix": "37 HCA + 6 MLA/DSA; 1 dense FFN + 42 latent MoE",
+      "context": "1,048,576",
+      "scale": "280B total, 14B active (5.0% active)",
+      "repo": "baidu/ERNIE-5.5-Flash-Base",
+      "configPath": "ernie-5-5-flash-base.json",
+      "error": null,
+      "revision": "028544b2ffceea189b2d8768ed2b9d09b06f2343",
+      "configUrl": "https://huggingface.co/baidu/ERNIE-5.5-Flash-Base/blob/028544b2ffceea189b2d8768ed2b9d09b06f2343/config.json",
+      "modelType": "ernie5_5_moe"
+    },
+    {
+      "id": "nous-research-arete-27b",
+      "name": "Nous Research Arete (27B)",
+      "company": "Nous Research",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-nous-research-arete-27b",
+      "releaseDate": "2026-11-06",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/nous-research-arete-27b/",
+      "techniques": [
+        "RMSNorm",
+        "Hybrid Attention",
+        "GQA",
+        "Gated Attention",
+        "QK-Norm",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "64 层混合解码器采用部分 RoPE，序列计算由门控 DeltaNet 和门控 GQA 分担。",
+      "configUrls": [
+        "https://huggingface.co/NousResearch/Arete-27B/blob/main/config.json"
+      ],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://nousresearch.com/arete"
+        }
+      ],
+      "attention": "3:1 Gated DeltaNet and gated attention with GQA",
+      "decoder": "Dense hybrid",
+      "layerMix": "16 gated attention + 48 DeltaNet",
+      "context": "262,144",
+      "scale": "27B parameters",
+      "repo": "NousResearch/Arete-27B",
+      "configPath": "nous-research-arete-27b.json",
+      "error": null,
+      "revision": "108f0afbdcfaa1ceeda4a635004304dfff6d4da2",
+      "configUrl": "https://huggingface.co/NousResearch/Arete-27B/blob/108f0afbdcfaa1ceeda4a635004304dfff6d4da2/config.json",
+      "modelType": "qwen3_5"
+    },
+    {
+      "id": "inkling-2-small",
+      "name": "Inkling 2 Small (594B)",
+      "company": "Thinking Machines Lab",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-inkling-2-small",
+      "releaseDate": "2026-11-12",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/inkling-2-small/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "SWA",
+        "Gated Attention",
+        "Attention Residuals",
+        "ShortConv",
+        "MoE",
+        "MTP"
+      ],
+      "technicalSummary": "48 层组成 8 个 AttnRes 块，使用可学习的相对位置偏置，并加入核宽为 4 的短卷积。",
+      "configUrls": [
+        "https://huggingface.co/thinkingmachines/Inkling-2-Small/blob/main/config.json"
+      ],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://thinkingmachines.ai/news/inkling-2-small/"
+        }
+      ],
+      "attention": "Gated GQA with Q/K L2 clipping and learned relative-position bias in a 5:1 sliding-window/global pattern",
+      "decoder": "Sparse MoE",
+      "layerMix": "40 sliding-window + 8 global GQA",
+      "context": "1,048,576",
+      "scale": "594B total, 17B active (2.9% active)",
+      "repo": "thinkingmachines/Inkling-2-Small",
+      "configPath": "inkling-2-small.json",
+      "error": null,
+      "revision": "885d78bfca61a7e9a498e33cfa7ad35850533b8c",
+      "configUrl": "https://huggingface.co/thinkingmachines/Inkling-2-Small/blob/885d78bfca61a7e9a498e33cfa7ad35850533b8c/config.json",
+      "modelType": "inkling2"
+    },
+    {
+      "id": "tencent-hy4-flash-220b-a12b",
+      "name": "Tencent Hy4-flash (220B-A12B)",
+      "company": "Tencent",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-tencent-hy4-flash-220b-a12b",
+      "releaseDate": "2026-11-16",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/tencent-hy4-flash-220b-a12b/",
+      "techniques": [
+        "RMSNorm",
+        "LatentMoE",
+        "MLA",
+        "SWA",
+        "DSA",
+        "IndexShare",
+        "Gated Attention"
+      ],
+      "technicalSummary": "IndexPool 搭配局部 MLA。路由专家处理 1,536 维投影，共享专家处理完整的 3,072 维输入。",
+      "configUrls": [
+        "https://huggingface.co/tencent/Hy4-flash/blob/main/config.json"
+      ],
+      "primaryLinks": [],
+      "attention": "Gated MLA with 512-token sliding windows and IndexPool, a variant of DeepSeek Sparse Attention",
+      "decoder": "Sparse MoE",
+      "layerMix": "2 sparse MLA + 10 × (3 sliding-window MLA + 1 sparse MLA)",
+      "context": "1,048,576",
+      "scale": "220B total (155.5B backbone, 63.5B Engram, plus vision encoder and drafter), 11.3B active per text token (5.1% of total, 7.3% of backbone)",
+      "repo": "tencent/Hy4-flash",
+      "configPath": "tencent-hy4-flash-220b-a12b.json",
+      "error": null,
+      "revision": "1e3e4005da28b6ef7f53c1298b09c8e00bfc659e",
+      "configUrl": "https://huggingface.co/tencent/Hy4-flash/blob/1e3e4005da28b6ef7f53c1298b09c8e00bfc659e/config.json",
+      "modelType": "hy_v4_flash"
+    },
+    {
+      "id": "datology-xl-30b-a3b",
+      "name": "Datology XL (30B-A3B)",
+      "company": "DatologyAI",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-datology-xl-30b-a3b",
+      "releaseDate": "2026-11-16",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/datology-xl-30b-a3b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "QK-Norm",
+        "MoE",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "48 层 GQA 结合 Top-8 专家路由，使用 DeepSeek V4 分词器，并以 AdamH 约束权重范数。",
+      "configUrls": [],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://www.datologyai.com/downloads/techreport-text-curation-oct26-01a1cec5-5000-7159-8c3a-0f0a89696ff8.pdf"
+        }
+      ],
+      "attention": "GQA with QK-Norm and RoPE",
+      "decoder": "Sparse MoE",
+      "layerMix": "48 GQA",
+      "context": "65,536",
+      "scale": "30.4B total, 3.26B active (10.7% active)",
+      "configPath": "datology-xl-30b-a3b.json",
+      "error": null,
+      "configUrl": "https://www.datologyai.com/downloads/techreport-text-curation-oct26-01a1cec5-5000-7159-8c3a-0f0a89696ff8.pdf",
+      "repo": "DatologyAI · Datology XL",
+      "sourceNote": "报告派生：采用 Qwen3-30B-A3B 的参考主干，按 Datology XL 的公开资料更新词表与上下文。",
+      "modelType": "qwen3_moe"
+    },
+    {
+      "id": "marin-mochi-535b-a23b",
+      "name": "Marin Mochi (535B-A23B)",
+      "company": "Open Athena",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-marin-mochi-535b-a23b",
+      "releaseDate": "2026-11-17",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/marin-mochi-535b-a23b/",
+      "techniques": [
+        "RMSNorm",
+        "MoE",
+        "LatentMoE",
+        "GQA",
+        "SWA",
+        "Gated Attention",
+        "ShortConv",
+        "QK-Norm",
+        "RoPE",
+        "NoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "使用 XSA 和门控 GQA，在 K、注意力输出及 MoE 输出处加入短卷积。局部层使用部分 RoPE。",
+      "configUrls": [
+        "https://huggingface.co/open-athena/Marin-Mochi-535B-A23B/blob/main/config.json"
+      ],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://marin.community/blog/2026/11/09/marin-535b-architecture/"
+        }
+      ],
+      "attention": "Gated GQA with exclusive self-attention (XSA). Local layers apply RoPE to half of each head, and global layers use NoPE.",
+      "decoder": "Sparse MoE",
+      "layerMix": "36 sliding-window + 12 global GQA",
+      "context": "262,144",
+      "scale": "535.48B total, 22.76B active non-embedding (4.3% active)",
+      "repo": "open-athena/Marin-Mochi-535B-A23B",
+      "configPath": "marin-mochi-535b-a23b.json",
+      "error": null,
+      "revision": "f683d02a689b6545a093442667f13020000dc030",
+      "configUrl": "https://huggingface.co/open-athena/Marin-Mochi-535B-A23B/blob/f683d02a689b6545a093442667f13020000dc030/config.json",
+      "modelType": "grug_moe"
+    },
+    {
+      "id": "olala-v1-0-mini-7a1b",
+      "name": "Olala v1.0 Mini (7A1B)",
+      "company": "OVHai LLM (OVHcloud)",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-olala-v1-0-mini-7a1b",
+      "releaseDate": "2026-11-19",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/olala-v1-0-mini-7a1b/",
+      "techniques": [
+        "RMSNorm",
+        "LatentMoE",
+        "MoE",
+        "Gated Attention",
+        "QK-Norm",
+        "NoPE"
+      ],
+      "technicalSummary": "Mamba-3 搭配差分张量积注意力（DiffTPA）。路由专家处理 384 维投影，共享专家处理完整输入。",
+      "configUrls": [
+        "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B/blob/main/config.json"
+      ],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B/blob/main/Olala-v1.0-mini.pdf"
+        }
+      ],
+      "attention": "Differential tensor-product attention (DiffTPA) with 36 signal heads, 12 noise heads, and a gated output",
+      "decoder": "Hybrid MoE",
+      "layerMix": "29 Mamba-3 + 7 DiffTPA",
+      "context": "32,768",
+      "scale": "6.8B total, ~1B active (~14.7% active)",
+      "repo": "OVHaiLLM/Olala-v1.0-mini-7A1B",
+      "configPath": "olala-v1-0-mini-7a1b.json",
+      "error": null,
+      "revision": "94836be2ae9bfd5c7c7e7f68f481c9f14f2ee6ea",
+      "configUrl": "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B/blob/94836be2ae9bfd5c7c7e7f68f481c9f14f2ee6ea/config.json",
+      "modelType": "olala"
+    },
+    {
+      "id": "tencent-hy4-770b-a49b",
+      "name": "Tencent Hy4 (770B-A49B)",
+      "company": "Tencent",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-tencent-hy4-770b-a49b",
+      "releaseDate": "2026-11-20",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/tencent-hy4-770b-a49b/",
+      "techniques": [
+        "RMSNorm",
+        "MLA",
+        "DSA",
+        "IndexShare",
+        "Gated Attention",
+        "MoE"
+      ],
+      "technicalSummary": "DFly2 的 5 层草稿模型同时复用主干的 KV 缓存，以及 DSA 索引选出的历史位置。",
+      "configUrls": [
+        "https://huggingface.co/tencent/Hy4/blob/main/config.json"
+      ],
+      "primaryLinks": [],
+      "attention": "Gated MLA with DeepSeek Sparse Attention and cross-layer index reuse (IndexCache)",
+      "decoder": "Sparse MoE",
+      "layerMix": "78 gated MLA/DSA layers (1 dense FFN + 77 MoE)",
+      "context": "1,048,576",
+      "scale": "770B backbone, 49B active (6.4% active), plus a 3.3B DFly2 drafter",
+      "repo": "tencent/Hy4",
+      "configPath": "tencent-hy4-770b-a49b.json",
+      "error": null,
+      "revision": "d5189e504c89ca3bcf58a2d1b58e5a9f2ecdbe3d",
+      "configUrl": "https://huggingface.co/tencent/Hy4/blob/d5189e504c89ca3bcf58a2d1b58e5a9f2ecdbe3d/config.json",
+      "modelType": "hy_v4_vl"
+    },
+    {
+      "id": "inkling-2-mini",
+      "name": "Inkling 2 Mini (26.4B)",
+      "company": "Thinking Machines Lab",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-inkling-2-mini",
+      "releaseDate": "2026-11-20",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/inkling-2-mini/",
+      "techniques": [
+        "RMSNorm",
+        "Looped Transformer",
+        "Attention Residuals",
+        "GQA",
+        "SWA",
+        "Gated Attention",
+        "ShortConv",
+        "MoE"
+      ],
+      "technicalSummary": "中间的 12 层共用权重执行三轮，后两轮接收上一轮的门控消息。24 组独立层权重共执行 48 次。",
+      "configUrls": [
+        "https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/main/config.json"
+      ],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://thinkingmachines.ai/model-card/inkling-2-mini/"
+        }
+      ],
+      "attention": "Gated GQA with learned relative-position bias, 24 query heads, and 8 KV heads",
+      "decoder": "Sparse MoE",
+      "layerMix": "5 sliding-window (1,024 tokens) + 1 global GQA per block",
+      "context": "1,048,576",
+      "scale": "26.4B total, 3.4B unique active (12.9% active), 5.4B weight activations per token",
+      "repo": "thinkingmachines/Inkling-2-Mini",
+      "configPath": "inkling-2-mini.json",
+      "error": null,
+      "revision": "fcd43a4241eb71e9f56f5f4d4bb125438cc613d9",
+      "configUrl": "https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9/config.json",
+      "modelType": "inkling2_loop"
+    },
+    {
+      "id": "glm-5-4",
+      "name": "GLM-5.4 (~750B)",
+      "company": "Z.ai",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-glm-5-4",
+      "releaseDate": "2026-11-23",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/glm-5-4/",
+      "techniques": [
+        "RMSNorm",
+        "Looped Transformer",
+        "MLA",
+        "DSA",
+        "IndexShare",
+        "SWA",
+        "Gated Residuals",
+        "MoE"
+      ],
+      "technicalSummary": "中间 28 层执行两轮。第二轮复用首轮选中的稀疏 KV，并读取本轮的 128-token 滑动窗口。",
+      "configUrls": [],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://z.ai/blog/glm-5.4"
+        }
+      ],
+      "attention": "Multi-head latent attention (MLA) with DeepSeek Sparse Attention and a 128-token sliding window on the second pass",
+      "decoder": "Sparse MoE",
+      "layerMix": "26 layers run once, 28 run twice, and 24 run once",
+      "context": "1M",
+      "scale": "~750B total",
+      "configPath": "glm-5-4.json",
+      "error": null,
+      "configUrl": "https://z.ai/blog/glm-5.4",
+      "repo": "Z.ai · GLM-5.4",
+      "sourceNote": "报告派生：采用 GLM-5 的参考宽度估算，按 GLM-5.4 报告展开中间 28 层的两次执行。官方未提供该版本配置。",
+      "modelType": "glm_moe_dsa"
+    },
+    {
+      "id": "gigachat-4-708b-a41b",
+      "name": "GigaChat 4 (708B-A41B)",
+      "company": "Sber",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-gigachat-4-708b-a41b",
+      "releaseDate": "2026-11-26",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/gigachat-4-708b-a41b/",
+      "techniques": [
+        "RMSNorm",
+        "Hybrid Attention",
+        "MLA",
+        "DSA",
+        "Gated Attention",
+        "MoE",
+        "MTP"
+      ],
+      "technicalSummary": "门控 DeltaNet 与稀疏 MLA 交替。前 3 层使用稠密前馈，后 61 层每次激活 8 个路由专家和 1 个共享专家。",
+      "configUrls": [
+        "https://huggingface.co/ai-sage/GigaChat4-708B-A41B/blob/main/config.json"
+      ],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://giga.chat/blog/en/posts/gigachat-4-tech-report"
+        }
+      ],
+      "attention": "Gated DeltaNet and gated MLA with DeepSeek Sparse Attention",
+      "decoder": "Sparse hybrid",
+      "layerMix": "48 Gated DeltaNet + 16 gated MLA/DSA, plus 1 recurrent MTP layer",
+      "context": "1,048,576",
+      "scale": "708B total, 41B active (5.8% active)",
+      "repo": "ai-sage/GigaChat4-708B-A41B",
+      "configPath": "gigachat-4-708b-a41b.json",
+      "error": null,
+      "revision": "57f5a39960c14d83c65a5d914aefe250a290bd20",
+      "configUrl": "https://huggingface.co/ai-sage/GigaChat4-708B-A41B/blob/57f5a39960c14d83c65a5d914aefe250a290bd20/config.json",
+      "modelType": "gigachat4"
     }
   ]
 }

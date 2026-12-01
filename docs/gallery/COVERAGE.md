@@ -1,6 +1,6 @@
 # 画廊条目覆盖清单
 
-快照：2026-10-17，共 111 项。所有条目可加载；「主干结构」表示语言主干的逻辑模块与状态，不承诺整模型逐算子或媒体编码器覆盖。
+快照：2026-12-01，共 135 项。所有条目可加载；「主干结构」表示语言主干的逻辑模块与状态，不承诺整模型逐算子或媒体编码器覆盖。
 
 | 模型                                                                                                                                                                      | 实现范围 | 配置类型            | 参数核对              | 来源说明                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- | --------------------- | ------------------------------------------------------------------------------------------- |
@@ -115,3 +115,27 @@
 | [Kolibri-1 (78B)](https://huggingface.co/Aleph-Alpha/Kolibri-1/blob/452723312f300bf9542cd425f9d39bf832c2af40/config.json)                                                 | 主干结构 | kolibri1            | 结构估算 / 可能不完整 | 公开配置快照                                                                                |
 | [Muse Spark Open (816B-A42B)](https://huggingface.co/unsloth/Muse-Spark-Open-816B-A42B/blob/49cade7b0c6ed297f0434229ac67eea5f9ae1220/config.json)                         | 主干结构 | muse_spark_text     | 结构估算 / 可能不完整 | public mirror; weights are not downloaded                                                   |
 | [Nemotron 3.5 Super VL (120B-A12B)](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4/blob/59b8721646c38111a242da18218859fb2b454322/config.json) | 主干结构 | nemotron_h          | 结构估算 / 可能不完整 | 公开配置快照                                                                                |
+| [Instella-MoE (16B-A3B)](https://huggingface.co/amd/Instella-MoE-16B-A3B-Base/blob/6a015ae67227a304a899bf34dafbbe8af43df4a1/config.json) | 主干结构 | deepseek_v3 | 结构估算 / 可能不完整 | 公开配置快照 |
+| [AliceAI-Foundation (80B-A3B-Base)](https://huggingface.co/yandex/AliceAI-Foundation-80B-A3B-Base/blob/6feae06f7971c4e3c739c9630f3d22a058030643/config.json) | 主干结构 | alice_ai | 结构估算 / 可能不完整 | 公开配置快照 |
+| [Ling 3.1 Flash (560B)](https://huggingface.co/inclusionAI/Ling-3.1-flash/blob/c252f7838ab7192c982ec503f3a32b32bad0bd1f/config.json) | 主干结构 | bailing_hybrid | 结构估算 / 可能不完整 | 公开配置快照 |
+| [Reflection Beam (501B)](https://huggingface.co/reflection/Beam-1.0-501B-A23B/blob/c44fcf32af1019a6d7761d9bf3488dfec85d0b82/config.json) | 主干结构 | beam | 结构估算 / 可能不完整 | 公开配置快照 |
+| [Dory1.0 (4B)](https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16/blob/ee517dd388a9b348890ae1e00dacc5eb4d0c750d/config.json) | 主干结构 | dory | 结构估算 / 可能不完整 | 公开配置快照 |
+| [Recursive Flint (40B-A2.5B)](https://huggingface.co/RecursiveSI/flint/blob/2a247be0c0aec895ccb0ac7ca92229ec6df37288/config.json) | 主干结构 | flint | 结构估算 / 可能不完整 | 公开配置快照 |
+| [MiniMax M3.1-Flash (428B)](https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/blob/ce7f4df87d2e05262f5775f373dac4772f134041/config.json) | 主干结构 | minimax_m3_vl | 结构估算 / 可能不完整 | 公开配置快照 |
+| [Domyn Edge (3.93B)](https://huggingface.co/domyn/Domyn-Edge-Base/blob/cb83e2679837fc223bb9f5318f43880db980e0a4/config.json) | 主干结构 | domynedge | 结构估算 / 可能不完整 | 公开配置快照 |
+| [Nanbeige 4.3 (33B)](https://huggingface.co/Nanbeige/Nanbeige4.3-33B/blob/df919e1e2cf077a22204c78b6c826bf3db18bc08/config.json) | 专用视图 | llama | 见专用适配测试 | 公开配置快照 |
+| [LFM3 (1.7B)](https://huggingface.co/LiquidAI/LFM3-1.7B/blob/1da06bec6a819da10b54c67e5c90972b46d81871/config.json) | 主干结构 | lfm3 | 结构估算 / 可能不完整 | 公开配置快照 |
+| [Mistral Large 4 (1T)](https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/6c0166e17ab8a3d504ff1553804abec9fb0993dc/config.json) | 主干结构 | mistral_large4_text | 结构估算 / 可能不完整 | 公开配置快照 |
+| [LongCat-2.5 (1.6T-A48B)](https://huggingface.co/meituan-longcat/LongCat-2.5/blob/60032d966e6369b822f0e61d2eff01368d38b111/config.json) | 主干结构 | pro_v | 结构估算 / 可能不完整 | 公开配置快照 |
+| [Kimi K3.1 Pro (2.8T)](https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/80aff651e9b2d2f5b9f70f92a0a7a77054418e16/config.json) | 主干结构 | kimi_linear | 结构估算 / 可能不完整 | 公开配置快照 |
+| [ERNIE 5.5 Flash Base (280B)](https://huggingface.co/baidu/ERNIE-5.5-Flash-Base/blob/028544b2ffceea189b2d8768ed2b9d09b06f2343/config.json) | 主干结构 | ernie5_5_moe | 结构估算 / 可能不完整 | 公开配置快照 |
+| [Nous Research Arete (27B)](https://huggingface.co/NousResearch/Arete-27B/blob/108f0afbdcfaa1ceeda4a635004304dfff6d4da2/config.json) | 主干结构 | qwen3_5_text | 结构估算 / 可能不完整 | 公开配置快照 |
+| [Inkling 2 Small (594B)](https://huggingface.co/thinkingmachines/Inkling-2-Small/blob/885d78bfca61a7e9a498e33cfa7ad35850533b8c/config.json) | 主干结构 | inkling2 | 结构估算 / 可能不完整 | 公开配置快照 |
+| [Tencent Hy4-flash (220B-A12B)](https://huggingface.co/tencent/Hy4-flash/blob/1e3e4005da28b6ef7f53c1298b09c8e00bfc659e/config.json) | 主干结构 | hy_v4_flash | 结构估算 / 可能不完整 | 公开配置快照 |
+| [Datology XL (30B-A3B)](https://www.datologyai.com/downloads/techreport-text-curation-oct26-01a1cec5-5000-7159-8c3a-0f0a89696ff8.pdf) | 主干结构 | qwen3_moe | 结构估算 / 可能不完整 | 报告派生：采用 Qwen3-30B-A3B 的参考主干，按 Datology XL 的公开资料更新词表与上下文。 |
+| [Marin Mochi (535B-A23B)](https://huggingface.co/open-athena/Marin-Mochi-535B-A23B/blob/f683d02a689b6545a093442667f13020000dc030/config.json) | 主干结构 | grug_moe | 结构估算 / 可能不完整 | 公开配置快照 |
+| [Olala v1.0 Mini (7A1B)](https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B/blob/94836be2ae9bfd5c7c7e7f68f481c9f14f2ee6ea/config.json) | 主干结构 | olala | 结构估算 / 可能不完整 | 公开配置快照 |
+| [Tencent Hy4 (770B-A49B)](https://huggingface.co/tencent/Hy4/blob/d5189e504c89ca3bcf58a2d1b58e5a9f2ecdbe3d/config.json) | 主干结构 | hy_v4 | 结构估算 / 可能不完整 | 公开配置快照 |
+| [Inkling 2 Mini (26.4B)](https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9/config.json) | 主干结构 | inkling2_loop_text | 结构估算 / 可能不完整 | 公开配置快照 |
+| [GLM-5.4 (~750B)](https://z.ai/blog/glm-5.4) | 主干结构 | glm_moe_dsa | 结构估算 / 可能不完整 | 报告派生：采用 GLM-5 的参考宽度估算，按 GLM-5.4 报告展开中间 28 层的两次执行。官方未提供该版本配置。 |
+| [GigaChat 4 (708B-A41B)](https://huggingface.co/ai-sage/GigaChat4-708B-A41B/blob/57f5a39960c14d83c65a5d914aefe250a290bd20/config.json) | 主干结构 | gigachat4 | 结构估算 / 可能不完整 | 公开配置快照 |

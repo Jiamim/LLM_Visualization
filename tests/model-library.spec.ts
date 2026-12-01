@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { selectModel } from "./model-selection";
+import { galleryCount, selectModel } from "./model-selection";
 import { readFileSync } from "node:fs";
 
 test.beforeEach(async ({ page }) => {
@@ -15,15 +15,17 @@ test("sidebar and header open the same deduplicated searchable models", async ({
     .getByRole("button", { name: "选择或搜索模型", exact: true })
     .click();
   await expect(
-    page.getByRole("dialog", { name: "全部模型 111" }),
+    page.getByRole("dialog", { name: `全部模型 ${galleryCount}` }),
   ).toBeVisible();
-  await expect(page.locator(".gallery-card")).toHaveCount(111);
+  await expect(page.locator(".gallery-card")).toHaveCount(galleryCount);
   await expect(page.locator(".gallery-card[data-current]")).toHaveAttribute(
     "data-gallery-id",
     "deepseek-v4-1-flash",
   );
   await expect(page.getByLabel("搜索模型库")).toBeFocused();
-  await expect(page.locator(".gallery-intro")).toContainText("111 个画廊模型");
+  await expect(page.locator(".gallery-intro")).toContainText(
+    `${galleryCount} 个画廊模型`,
+  );
   await expect(page.locator(".gallery-intro")).not.toContainText("补充模型");
   for (const query of ["Qwen2.5", "Mistral-7B"]) {
     await page.getByLabel("搜索模型库").fill(query);
@@ -44,11 +46,13 @@ test("sidebar and header open the same deduplicated searchable models", async ({
     );
   }
   await page.getByRole("button", { name: "关闭模型库" }).click();
-  await page.getByRole("button", { name: "模型库 111", exact: true }).click();
-  await expect(page.locator(".gallery-card")).toHaveCount(111);
+  await page
+    .getByRole("button", { name: `模型库 ${galleryCount}`, exact: true })
+    .click();
+  await expect(page.locator(".gallery-card")).toHaveCount(galleryCount);
   await page.keyboard.press("Escape");
   await expect(
-    page.getByRole("button", { name: "模型库 111", exact: true }),
+    page.getByRole("button", { name: `模型库 ${galleryCount}`, exact: true }),
   ).toBeFocused();
 });
 
@@ -112,7 +116,7 @@ test("custom imports are reachable from the library and remain identified separa
   );
   await page.getByRole("button", { name: "选择或搜索模型" }).click();
   await expect(page.locator(".gallery-card[data-current]")).toHaveCount(0);
-  await expect(page.locator(".gallery-card")).toHaveCount(111);
+  await expect(page.locator(".gallery-card")).toHaveCount(galleryCount);
 });
 
 test("the model selector works from the mobile configuration drawer", async ({

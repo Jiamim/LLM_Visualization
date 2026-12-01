@@ -1,7 +1,7 @@
-import { selectModel } from "./model-selection";
+import { galleryCount, selectModel } from "./model-selection";
 import { expect, test, type Page } from "@playwright/test";
 async function openLibrary(page: Page) {
-  await page.getByRole("button", { name: /模型库 111/ }).click();
+  await page.getByRole("button", { name: `模型库 ${galleryCount}` }).click();
   await expect(page.getByRole("dialog", { name: /全部模型/ })).toBeVisible();
 }
 async function load(page: Page, name: string) {
@@ -20,11 +20,69 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
 });
 
-test("shows all 111 deduplicated models, filters by organization and mechanism, then restores the list", async ({
+test("orders every card by its release date and keeps its technical sources available after filtering", async ({
   page,
 }) => {
   await openLibrary(page);
-  await expect(page.locator(".gallery-card")).toHaveCount(111);
+  const cards = page.locator(".gallery-card");
+  const dates = () =>
+    cards
+      .locator("time")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => node.getAttribute("datetime")),
+      );
+  await expect(cards).toHaveCount(galleryCount);
+  const newest = await dates();
+  expect(newest).toHaveLength(galleryCount);
+  expect(newest).toEqual([...newest].sort().reverse());
+  await expect(cards.first()).toHaveAttribute(
+    "data-gallery-id",
+    "gigachat-4-708b-a41b",
+  );
+  await expect(
+    cards.first().getByRole("link", { name: "DSA", exact: true }),
+  ).toHaveAttribute("href", /deepseek-sparse-attention\/$/);
+  await page.getByLabel("按发布日期排序").selectOption("oldest");
+  expect(await dates()).toEqual([...newest].sort());
+  await expect(cards.first()).toHaveAttribute(
+    "data-gallery-id",
+    "gpt-2-xl-1-5b",
+  );
+  await page.getByLabel("搜索模型库").fill("短卷积");
+  const filtered = await dates();
+  expect(filtered.length).toBeGreaterThan(1);
+  expect(filtered).toEqual([...filtered].sort());
+  const lfm = page.locator('[data-gallery-id="lfm3-1-7b"]');
+  await expect(lfm.locator("time")).toHaveAttribute("datetime", "2026-10-27");
+  await expect(lfm.locator(".gallery-tech-summary")).toContainText("短卷积");
+  await expect(lfm.getByRole("link", { name: "图鉴详情" })).toHaveAttribute(
+    "href",
+    /\/models\/lfm3-1-7b\/$/,
+  );
+});
+
+test("loads GigaChat 4 and distinguishes GLM-5.4's derived, looped architecture", async ({
+  page,
+}) => {
+  await load(page, "GigaChat 4");
+  await expect(page.locator("h1")).toContainText("GigaChat 4");
+  await openLibrary(page);
+  await page.getByLabel("搜索模型库").fill("GLM-5.4");
+  const card = page.locator(".gallery-card");
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText("报告派生");
+  await card.getByRole("button", { name: /加载/ }).click();
+  await expect(page.locator("h1")).toContainText("GLM-5.4");
+  await expect(
+    page.locator(".stat").filter({ hasText: "独立层 / 调用" }),
+  ).toContainText("78 / 106");
+});
+
+test("shows all deduplicated models, filters by organization and mechanism, then restores the list", async ({
+  page,
+}) => {
+  await openLibrary(page);
+  await expect(page.locator(".gallery-card")).toHaveCount(galleryCount);
   await page.getByLabel("搜索模型库").fill("Qwen3 Next");
   await expect(page.locator(".gallery-card")).toHaveCount(1);
   await expect(page.locator(".gallery-card")).toContainText("DeltaNet");
@@ -40,9 +98,11 @@ test("shows all 111 deduplicated models, filters by organization and mechanism, 
   await page.getByLabel("搜索模型库").fill("");
   await page.getByLabel("筛选结构").selectOption("hybrid");
   await expect(page.locator(".gallery-card").first()).toBeVisible();
-  expect(await page.locator(".gallery-card").count()).toBeLessThan(111);
+  expect(await page.locator(".gallery-card").count()).toBeLessThan(
+    galleryCount,
+  );
   await page.getByLabel("筛选结构").selectOption("all");
-  await expect(page.locator(".gallery-card")).toHaveCount(111);
+  await expect(page.locator(".gallery-card")).toHaveCount(galleryCount);
 });
 
 test("loads GPT-2 and MoE models, preserving source identity in exported graph", async ({

@@ -1,6 +1,10 @@
 # Raschka Architecture Gallery 模型库
 
-已收录指定页面在 **2026-10-17** 的 **111 个模型条目**。统一模型库仅包含这 **111 个画廊模型条目**，对应的快捷配置合并为卡片内的配置版本。点击左侧「模型配置」中的模型选择器或顶栏「模型库」，打开同一个窗口，搜索名称、仓库、机构、配置类型与注意力关键词，也可按机构及 Dense / MoE / 混合结构筛选。
+截至 **2026-12-01**，模型库已收录画廊完整索引中的 **135 个模型**，比 10 月快照新增 24 个。可从左侧「模型配置」或顶栏「模型库」进入。默认按图鉴标注的发布日期从新到旧排列，可切换为最早优先，同日模型按名称排列。
+
+每张卡片包含中文架构摘要和原图鉴的相关技术。可搜索模型、机构、仓库或技术关键词，如 `IndexShare`、`FarSkip` 或「短卷积」。点击技术名称可阅读对应概念的原文，「图鉴详情」可查看该型号的完整资料。
+
+新增条目中，22 个使用固定到提交版本的公开配置。GLM-5.4 和 Datology XL 使用技术报告派生配置，模型卡和导出的来源信息均有标注。已有条目的注意力机制、层组合和上下文标签随图鉴更新，原有配置继续引用其固定版本。完整名单见[逐模型清单](COVERAGE.md)。
 
 原快捷配置中的 Llama 3.2 1B、DeepSeek V4.1 Flash、Gemma 4 E2B / E4B 已合并到对应画廊卡片。Qwen3 0.6B 也只显示一个条目，卡片内可选择 Base（32,768 上下文）或对话版（40,960 上下文），来源随版本更新。画廊之外的 Qwen2.5 7B Instruct、Mistral 7B v0.1 已移出模型库，仍可通过自定义导入使用。
 
@@ -13,6 +17,8 @@
 - 原有 Llama、Qwen dense、Gemma E2B/E4B、DeepSeek V4.1 使用原专用适配器；参数与形状仍由对应测试覆盖。
 - 新增主干家族包括 GPT-2、OLMo、Gemma 3/4 大模型、Qwen MoE/Next/3.5+、GLM、Kimi、MiniMax、Mistral MLA、Llama 4、Nemotron、MiMo、Ling、LFM、xLSTM、Grok、Cohere、Granite、Step、Laguna、Sarvam 等。
 - 展示 MHA/GQA、局部与全局混合注意力、MLA 潜在缓存、稀疏选择、DeltaNet/KDA、Mamba-2、短卷积、mLSTM 状态、MoE 与 LatentMoE、循环共享权重、CCA/GDLA 及 DeepSeek V4 CSA/HCA 的逻辑结构。
+- Dory、Inkling 2 Mini、GLM-5.4 分别以 36、24、78 组独立层权重执行 56、48、106 次块调用。选层器按执行顺序排列，参数汇总只计一次共享权重。GLM-5.4 中间层第二轮复用首轮稀疏选择，并有自己的 128-token 窗口。
+- Olala 区分 Mamba-3 的固定主状态和 DiffTPA 的历史 K/V。缓存视图按发布实现计入展开的 K/V，画廊给出的 15.3125 KiB/token 对应因子化存储。Mistral Large 4 的 72 层按配置引用 63 份独立 KV 缓存。
 - 每个新主干有总览、逐层列表、混合算子、前馈/专家、状态/缓存和架构补充入口。选层后使用该层的 heads、K/V 宽度、混合类型、专家配置与窗口参数。
 - **通用主干的参数栏明确显示结构估算。** 不是每个模型都经过逐权重验证；媒体编码器、MTP、ngram 表、专用 residual/indexer 参数等可能只列出配置与接口，不能把小计当成全模型精确参数。
 - **状态估算不是峰值显存。** MLA 展示潜在缓存，朴素实现可能保留展开 K/V；稀疏索引器、重叠压缩组、内核临时空间和特殊算子辅助状态可能未计入，界面以「部分状态估算」标明。
@@ -40,6 +46,9 @@ python scripts/verify-gallery-reference.py
 - **Soofi S**：其官方模型卡明确声明采用 Nemotron 3 Nano 参考设计；使用 NVIDIA 参考结构，并按 Soofi 卡片修正共享专家信息。不是独立发布的 Soofi 配置，不承诺与未公开 checkpoint 全部字段一致。
 - **BTL-3**：读取官方 `adapter_config.json`，解析其中的 `base_model_name_or_path`，使用 Qwen3.6-27B 基座结构；LoRA 权重及目标参数额外计数未纳入。
 - **Ember-1**：按官方基座关系使用 Kimi K3 结构；未公开的派生差异不推测。
+- **GLM-5.4** 的重复层范围与第二轮窗口来自发布说明，投影、专家及词表的参考宽度来自固定版本的 GLM-5 配置。画廊报告 1M 上下文，派生配置保留精确长度未披露的状态。[发布说明](https://z.ai/blog/glm-5.4) · [画廊条目](https://sebastianraschka.com/llm-architecture-gallery/models/glm-5-4/)
+- **Datology XL** 的报告给出 Qwen3-30B-A3B 主干、129,280 词表及通过 YaRN 扩展的 65,536 上下文。快照记录报告和参考主干的固定版本。[技术报告](https://www.datologyai.com/downloads/techreport-text-curation-oct26-01a1cec5-5000-7159-8c3a-0f0a89696ff8.pdf)
+- Marin Mochi 的图鉴上下文为 262,144，此次收录的 checkpoint 配置为 65,536。模型库展示图鉴值，场景校验和工作台采用配置值。[配置](https://huggingface.co/open-athena/Marin-Mochi-535B-A23B/blob/f683d02a689b6545a093442667f13020000dc030/config.json)
 - **Mistral Large 3**：使用官方 `params.json` 映射其原生字段，原始文件保留。
 - 大型 Nemotron 量化配置含数万条逐权重映射。可视化快照保留所有架构字段，并移除冗长的逐权重量化映射；原文件的固定版本链接和省略说明一起保存。这里不按省略后的配置加载权重。
 
@@ -59,7 +68,7 @@ python scripts/refresh-gallery.py --fetch
 
 ## 验证
 
-整库测试覆盖 111 个画廊条目的配置加载、全部语言主干视图、各类混合层、Decode 状态、图的无环依赖、有限整数维度与来源身份。统一目录另覆盖 111 个条目的去重、5 个快捷配置的合并、Qwen3 配置版本与精确型号检索。浏览器测试覆盖两个入口、当前模型标记、版本切换、自定义导入、搜索/筛选、加载、导出 provenance、派生来源提示、手机布局及原有适配器回归。
+整库测试覆盖 135 个画廊条目的配置加载、全部语言主干视图、各类混合层、Decode 状态、图的无环依赖、有限整数维度与来源身份。统一目录另覆盖 135 个条目的去重、5 个快捷配置的合并、Qwen3 配置版本与精确型号检索。浏览器测试覆盖两个入口、当前模型标记、版本切换、自定义导入、搜索/筛选、加载、导出 provenance、派生来源提示、手机布局及原有适配器回归。
 
 ![模型库](library.png)
 

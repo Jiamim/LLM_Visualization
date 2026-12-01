@@ -775,5 +775,173 @@
     "sha256": "186d1ebb04c715e2695ff8e2bb165fdbea2b6771ff85397af70a9c0b5af9d8ea",
     "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4/blob/59b8721646c38111a242da18218859fb2b454322/config.json",
     "derived_or_compacted": true
+  },
+  {
+    "id": "instella-moe-16b-a3b",
+    "file": "instella-moe-16b-a3b.json",
+    "sha256": "709afa9ccbc92beda8c7d778aab40ddd91768c9c7a93426930c9d1925f6ce7ae",
+    "source": "https://huggingface.co/amd/Instella-MoE-16B-A3B-Base/blob/6a015ae67227a304a899bf34dafbbe8af43df4a1/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "aliceai-foundation-80b-a3b-base",
+    "file": "aliceai-foundation-80b-a3b-base.json",
+    "sha256": "9f1bfa643640e6d0d725d76b6bb198b7fde39a06fa9f60f6672c5e41cc9df7c0",
+    "source": "https://huggingface.co/yandex/AliceAI-Foundation-80B-A3B-Base/blob/6feae06f7971c4e3c739c9630f3d22a058030643/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "ling-3-1-flash",
+    "file": "ling-3-1-flash.json",
+    "sha256": "7b1732fd23b932c203bf77ded8f3af00e16895fa126e8b34d6bdffe1258de256",
+    "source": "https://huggingface.co/inclusionAI/Ling-3.1-flash/blob/c252f7838ab7192c982ec503f3a32b32bad0bd1f/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "reflection-beam-501b",
+    "file": "reflection-beam-501b.json",
+    "sha256": "c5dcc35e5f0135faaf50f91cedde15f66a50859663b4f669b077b3bc75bb65fd",
+    "source": "https://huggingface.co/reflection/Beam-1.0-501B-A23B/blob/c44fcf32af1019a6d7761d9bf3488dfec85d0b82/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "dory1-0-4b",
+    "file": "dory1-0-4b.json",
+    "sha256": "d2d086f5949598a043a00d70e2c28c45305bca7703682de3e4f990a7fd3279a4",
+    "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16/blob/ee517dd388a9b348890ae1e00dacc5eb4d0c750d/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "recursive-flint-40b-a2-5b",
+    "file": "recursive-flint-40b-a2-5b.json",
+    "sha256": "a57c33d11f725099105b657043c113149763066d204fd472d0b2ee399abc2ba7",
+    "source": "https://huggingface.co/RecursiveSI/flint/blob/2a247be0c0aec895ccb0ac7ca92229ec6df37288/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "minimax-m3-1-flash-428b",
+    "file": "minimax-m3-1-flash-428b.json",
+    "sha256": "df6a3668e2de5b8dc0e883e3767495ad17af7e4d69fabe9683088be015fda9ab",
+    "source": "https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash/blob/ce7f4df87d2e05262f5775f373dac4772f134041/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "domyn-edge-3-93b",
+    "file": "domyn-edge-3-93b.json",
+    "sha256": "0946df5ba4fccabf41b849b03a207c35877f1cf182176a159ffd1ebf9aa28261",
+    "source": "https://huggingface.co/domyn/Domyn-Edge-Base/blob/cb83e2679837fc223bb9f5318f43880db980e0a4/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "nanbeige-4-3-33b",
+    "file": "nanbeige-4-3-33b.json",
+    "sha256": "ee6db71f6de1bc2d78c0adc543e339c44e9340c1e3f474285f3144d2d3cd3df9",
+    "source": "https://huggingface.co/Nanbeige/Nanbeige4.3-33B/blob/df919e1e2cf077a22204c78b6c826bf3db18bc08/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "lfm3-1-7b",
+    "file": "lfm3-1-7b.json",
+    "sha256": "8c6ae8b8f6d88c87cfb98cf4b5e34e943d0ee07e24215c4121b3159a46e1399d",
+    "source": "https://huggingface.co/LiquidAI/LFM3-1.7B/blob/1da06bec6a819da10b54c67e5c90972b46d81871/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "mistral-large-4",
+    "file": "mistral-large-4.json",
+    "sha256": "b270325bd39c7c1fc34fed2f61aeeafed7bed5b2bfe19b5d9b5e481a8432d080",
+    "source": "https://huggingface.co/mistralai/Mistral-Large-4-1T-A52B/blob/6c0166e17ab8a3d504ff1553804abec9fb0993dc/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "longcat-2-5-1-6t-a48b",
+    "file": "longcat-2-5-1-6t-a48b.json",
+    "sha256": "3205affd35b93bf5f0dbb89315fa12ce8be04087b5a7e01d7b9455a9fe38d4e6",
+    "source": "https://huggingface.co/meituan-longcat/LongCat-2.5/blob/60032d966e6369b822f0e61d2eff01368d38b111/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "kimi-k3-1-pro",
+    "file": "kimi-k3-1-pro.json",
+    "sha256": "28fb250eb25e1ae025ed2915d1639feb3109189c493ff130cb6d019b01c2a390",
+    "source": "https://huggingface.co/moonshotai/Kimi-K3.1-Pro/blob/80aff651e9b2d2f5b9f70f92a0a7a77054418e16/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "ernie-5-5-flash-base",
+    "file": "ernie-5-5-flash-base.json",
+    "sha256": "7e90df5495f775b0efef4c9f6af4456b35e8506084e02150e13a40f076a408ec",
+    "source": "https://huggingface.co/baidu/ERNIE-5.5-Flash-Base/blob/028544b2ffceea189b2d8768ed2b9d09b06f2343/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "nous-research-arete-27b",
+    "file": "nous-research-arete-27b.json",
+    "sha256": "267485096b77d972cfe4601781fe66e9046c7b95f66fe747d02fa8b49788673d",
+    "source": "https://huggingface.co/NousResearch/Arete-27B/blob/108f0afbdcfaa1ceeda4a635004304dfff6d4da2/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "inkling-2-small",
+    "file": "inkling-2-small.json",
+    "sha256": "58211cb34baf5e71ef4cc12c2f17466775a0bfb2c23d5abae9ecc3bd44f770fb",
+    "source": "https://huggingface.co/thinkingmachines/Inkling-2-Small/blob/885d78bfca61a7e9a498e33cfa7ad35850533b8c/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "tencent-hy4-flash-220b-a12b",
+    "file": "tencent-hy4-flash-220b-a12b.json",
+    "sha256": "7d5bc3f3c80dce47e3b55c10fb39f9f1d9ccf7bd230c21f0527d7daac649753e",
+    "source": "https://huggingface.co/tencent/Hy4-flash/blob/1e3e4005da28b6ef7f53c1298b09c8e00bfc659e/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "datology-xl-30b-a3b",
+    "file": "datology-xl-30b-a3b.json",
+    "sha256": "fd4a2cac7e9a57cec0415b0127977c3bf918d6691cf942246a9ebfedd4338a1c",
+    "source": "https://www.datologyai.com/downloads/techreport-text-curation-oct26-01a1cec5-5000-7159-8c3a-0f0a89696ff8.pdf",
+    "derived_or_compacted": true
+  },
+  {
+    "id": "marin-mochi-535b-a23b",
+    "file": "marin-mochi-535b-a23b.json",
+    "sha256": "b64688196275395231c17511fb639b20d9259e6129daf172ac036cedf1f6b230",
+    "source": "https://huggingface.co/open-athena/Marin-Mochi-535B-A23B/blob/f683d02a689b6545a093442667f13020000dc030/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "olala-v1-0-mini-7a1b",
+    "file": "olala-v1-0-mini-7a1b.json",
+    "sha256": "f2668c0a369eeb2285e21edb46dd6307c32d55aaaefa985a1abf0eeb73dbd8e3",
+    "source": "https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B/blob/94836be2ae9bfd5c7c7e7f68f481c9f14f2ee6ea/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "tencent-hy4-770b-a49b",
+    "file": "tencent-hy4-770b-a49b.json",
+    "sha256": "32435bb43d4ba796eec605622fa96a7516960da6600493c18b209b5fd14c9f3d",
+    "source": "https://huggingface.co/tencent/Hy4/blob/d5189e504c89ca3bcf58a2d1b58e5a9f2ecdbe3d/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "inkling-2-mini",
+    "file": "inkling-2-mini.json",
+    "sha256": "a7a349601f0984c4abf999c480ef775d8567d21f5f84b4e8a3e035b44f288dc2",
+    "source": "https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "glm-5-4",
+    "file": "glm-5-4.json",
+    "sha256": "74b89170b0f04fb120395c312c1ef1f3b37c152ece577fc026b2ca44404f9c17",
+    "source": "https://z.ai/blog/glm-5.4",
+    "derived_or_compacted": true
+  },
+  {
+    "id": "gigachat-4-708b-a41b",
+    "file": "gigachat-4-708b-a41b.json",
+    "sha256": "08249cf71a363ba9855b5f7c2494e79012f04189cb110692c2e83d82d84c41b1",
+    "source": "https://huggingface.co/ai-sage/GigaChat4-708B-A41B/blob/57f5a39960c14d83c65a5d914aefe250a290bd20/config.json",
+    "derived_or_compacted": false
   }
 ]

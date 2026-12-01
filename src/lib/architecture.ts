@@ -13,9 +13,11 @@ export interface LayerRun {
 }
 export function layerSignature(model: ModelConfig, index: number): string {
   if (model.catalog) {
-    const { index: _, source, ...profile } = model.catalog.profiles[index];
+    const { index: _, weightLayer, source, ...profile } = model.catalog.profiles[index];
     return JSON.stringify({
       ...profile,
+      // Adjacent calls can share a diagram when they use the same weight offset.
+      weightOffset: weightLayer === undefined ? undefined : index - weightLayer,
       source: source === index ? "self" : source,
     });
   }

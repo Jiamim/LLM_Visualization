@@ -139,7 +139,13 @@ export function buildCatalogGraph(
     ["V head dim", String(p.valueDim)],
     [
       "position",
-      a.type === "gpt2" ? "learned absolute" : p.nope ? "NoPE" : "RoPE",
+      a.type.startsWith("inkling2")
+        ? "learned relative bias"
+        : a.type === "gpt2"
+          ? "learned absolute"
+          : p.nope
+            ? "NoPE"
+            : "RoPE",
     ],
     ["window", String(p.window ?? "full")],
     ["output gate", String(p.gated)],
@@ -235,13 +241,19 @@ export function buildCatalogGraph(
     }
     add("decoder", 0, 660, {
       title: "Language Backbone",
-      subtitle: `${m.layers} ${a.type === "nemotron_h" ? "hybrid entries" : "blocks"}${a.loops > 1 ? ` × ${a.loops} passes` : ""}`,
+      subtitle:
+        a.distinctLayers !== m.layers
+          ? `${a.distinctLayers} 组层权重 · ${m.layers} 次调用`
+          : `${m.layers} ${a.type === "nemotron_h" ? "hybrid entries" : "blocks"}${a.loops > 1 ? ` × ${a.loops} passes` : ""}`,
       category: "block",
       inputs: [stream],
       outputs: [stream],
-      params: cp.perLayer.reduce((sum, p) => sum + p.total, 0),
+      params: cp.backbone,
       drill: "decoder",
-      badge: a.loops > 1 ? "跨轮共享权重" : undefined,
+      badge:
+        a.loops > 1 || a.distinctLayers !== m.layers
+          ? "跨轮共享权重"
+          : undefined,
       description: note,
       details: [
         [
@@ -291,7 +303,10 @@ export function buildCatalogGraph(
     a.profiles.forEach((prof, i) => {
       add(`block-${i}`, (i % 4) * 390, Math.floor(i / 4) * 220, {
         title: `${a.type === "nemotron_h" ? "Entry" : "Layer"} ${i}`,
-        subtitle: prof.label,
+        subtitle:
+          prof.weightLayer === undefined
+            ? prof.label
+            : `${prof.label} · 权重 L${prof.weightLayer}${prof.pass === undefined ? "" : ` · 第 ${prof.pass + 1} 轮`}`,
         category:
           prof.kind === "ffn"
             ? "mlp"
@@ -339,7 +354,7 @@ export function buildCatalogGraph(
       edge("block-input", "special-pre", stream);
     }
     const start = a.norm === "special" ? "special-pre" : "block-input";
-    if (a.type === "longcat_flash") {
+    if (p.repeats === 2) {
       norm("lc-norm0", 0, 220);
       edge("block-input", "lc-norm0");
       mixer("mixer", 0, 440);
@@ -531,79 +546,92 @@ export function buildCatalogGraph(
         outputs: [query],
         params: ap?.query ?? 0,
         linear: { input: m.hidden, output: p.heads * p.headDim },
-        description: `${a.qkNorm === "none" ? "" : `QK norm: ${a.qkNorm}. `}${p.nope ? "NoPE：该层不添加旋转位置编码。" : "RoPE 仅改变位置相位，不改变张量形状。"} QK/V 通道允许不同。`,
+        description: `${a.qkNorm === "none" ? "" : `QK norm: ${a.qkNorm}. `}${a.type.startsWith("inkling2") ? "使用可学习的相对位置偏置。" : p.nope ? "NoPE：该层不添加旋转位置编码。" : "RoPE 仅改变位置相位，不改变张量形状。"} QK/V 通道允许不同。`,
         details,
       });
       edge("mixer-input", "q-proj");
-      add("kv-proj", 440, 220, {
-        title: isMLA ? "Latent KV Projection" : "Key / Value Projections",
-        subtitle: isMLA
-          ? `Rkv=${a.kvRank}, Dr=${a.ropeDim}`
-          : `${p.kvHeads} KV heads`,
-        category: "attention",
-        outputs: isMLA
-          ? catalogState(m, { ...s, past: 0 }, p)
+      if (isMLA && p.source !== p.index) {
+        add("kv-cache", 440, 440, {
+          title: `Shared KV from Layer ${p.source}`,
+          subtitle: "Read existing latent cache",
+          category: "input",
+          inputs: [],
+          outputs: catalogState(m, s, p),
+          params: 0,
+          parameterStatus: "known",
+          description: "当前层直接读取来源层的潜在 KV；缓存容量归入来源层。",
+        });
+      } else {
+        add("kv-proj", 440, 220, {
+          title: isMLA ? "Latent KV Projection" : "Key / Value Projections",
+          subtitle: isMLA
+            ? `Rkv=${a.kvRank}, Dr=${a.ropeDim}`
+            : `${p.kvHeads} KV heads`,
+          category: "attention",
+          outputs: isMLA
+            ? catalogState(m, { ...s, past: 0 }, p)
+            : [key, value].map((t) => ({
+                ...t,
+                shape: [b, p.kvHeads, q, t.shape[3]],
+                symbols: ["B", "Nkv", "S", t.symbols[3]],
+              })),
+          params: ap?.kv ?? 0,
+          linear: {
+            input: m.hidden,
+            output: isMLA ? a.kvRank + a.ropeDim : p.kvHeads * p.headDim,
+          },
+          description: isMLA
+            ? "MLA 将隐藏状态压缩为 KV latent 与独立 RoPE key；吸收投影可在低秩空间 attention。图中另列等价展开 K/V 形状。"
+            : "GQA/MHA 的 K、V 投影。可见长度由窗口和当前 chunk 决定；持久缓存另见缓存页。",
+          details: [
+            ["expanded K", shapeText(key.shape)],
+            ["expanded V", shapeText(value.shape)],
+            [
+              "K=V projection",
+              String(a.text.attention_k_eq_v === true && !p.window),
+            ],
+          ],
+        });
+        edge("mixer-input", "kv-proj");
+        const fresh = nodes.find((n) => n.id === "kv-proj")!.data.outputs;
+        const previous = isMLA
+          ? catalogState(m, { ...s, sequence: 0 }, p)
           : [key, value].map((t) => ({
               ...t,
-              shape: [b, p.kvHeads, q, t.shape[3]],
-              symbols: ["B", "Nkv", "S", t.symbols[3]],
-            })),
-        params: ap?.kv ?? 0,
-        linear: {
-          input: m.hidden,
-          output: isMLA ? a.kvRank + a.ropeDim : p.kvHeads * p.headDim,
-        },
-        description: isMLA
-          ? "MLA 将隐藏状态压缩为 KV latent 与独立 RoPE key；吸收投影可在低秩空间 attention。图中另列等价展开 K/V 形状。"
-          : "GQA/MHA 的 K、V 投影。可见长度由窗口和当前 chunk 决定；持久缓存另见缓存页。",
-        details: [
-          ["expanded K", shapeText(key.shape)],
-          ["expanded V", shapeText(value.shape)],
-          [
-            "K=V projection",
-            String(a.text.attention_k_eq_v === true && !p.window),
+              name: `past_${t.name}`,
+              shape: [b, p.kvHeads, Math.max(0, keys - q), t.shape[3]],
+              symbols: ["B", "Nkv", "Pcache", t.symbols[3]],
+            }));
+        add("past-kv", 880, 0, {
+          title: "Previous KV State",
+          category: "input",
+          inputs: [],
+          outputs: previous,
+          description: "前一轮保留的状态；不由本次 token 投影生成。",
+        });
+        add("kv-cache", 440, 440, {
+          title: "KV Cache Update",
+          category: "operation",
+          inputs: [...fresh, ...previous],
+          outputs: isMLA ? catalogState(m, s, p) : [key, value],
+          params: 0,
+          parameterStatus: "known",
+          description:
+            "合并历史状态与当前投影；本次可见键长度与持久保留长度分别展示。",
+          formula: "visible_KV = cache_update(previous_KV, current_KV)",
+          details: [
+            ["visible keys", String(keys)],
+            [
+              "retained state",
+              catalogState(m, s, p)
+                .map((t) => shapeText(t.shape))
+                .join(" / "),
+            ],
           ],
-        ],
-      });
-      edge("mixer-input", "kv-proj");
-      const fresh = nodes.find((n) => n.id === "kv-proj")!.data.outputs;
-      const previous = isMLA
-        ? catalogState(m, { ...s, sequence: 0 }, p)
-        : [key, value].map((t) => ({
-            ...t,
-            name: `past_${t.name}`,
-            shape: [b, p.kvHeads, Math.max(0, keys - q), t.shape[3]],
-            symbols: ["B", "Nkv", "Pcache", t.symbols[3]],
-          }));
-      add("past-kv", 880, 0, {
-        title: "Previous KV State",
-        category: "input",
-        inputs: [],
-        outputs: previous,
-        description: "前一轮保留的状态；不由本次 token 投影生成。",
-      });
-      add("kv-cache", 440, 440, {
-        title: "KV Cache Update",
-        category: "operation",
-        inputs: [...fresh, ...previous],
-        outputs: isMLA ? catalogState(m, s, p) : [key, value],
-        params: 0,
-        parameterStatus: "known",
-        description:
-          "合并历史状态与当前投影；本次可见键长度与持久保留长度分别展示。",
-        formula: "visible_KV = cache_update(previous_KV, current_KV)",
-        details: [
-          ["visible keys", String(keys)],
-          [
-            "retained state",
-            catalogState(m, s, p)
-              .map((t) => shapeText(t.shape))
-              .join(" / "),
-          ],
-        ],
-      });
-      edge("kv-proj", "kv-cache", fresh[0]);
-      edge("past-kv", "kv-cache", previous[0], "shared");
+        });
+        edge("kv-proj", "kv-cache", fresh[0]);
+        edge("past-kv", "kv-cache", previous[0], "shared");
+      }
       if (isMLA) {
         add("kv-expand", 440, 600, {
           title: "Equivalent KV Expansion",
@@ -621,7 +649,13 @@ export function buildCatalogGraph(
           ? a.text.sparse_attention_config
           : recLocal(a.text.sparse_config)
             ? a.text.sparse_config
-            : a.text;
+            : recLocal(a.text.dsa_config)
+              ? a.text.dsa_config
+              : a.text;
+        const reuseSelection =
+          (Array.isArray(a.text.indexer_types) &&
+            a.text.indexer_types[index] === "shared") ||
+          (a.type === "glm_moe_dsa" && !!p.pass);
         const budget =
           Number(
             sc.index_topk ??
@@ -630,7 +664,9 @@ export function buildCatalogGraph(
               sc.sparse_topk,
           ) || null;
         add("sparse-indexer", 880, 440, {
-          title: "Sparse Index Selection",
+          title: reuseSelection
+            ? "Reuse Sparse Indices"
+            : "Sparse Index Selection",
           subtitle: budget
             ? `Configured budget ${budget}`
             : "Model-specific indexer",
@@ -669,11 +705,23 @@ export function buildCatalogGraph(
         });
         edge("mixer-input", "sparse-indexer");
       }
+      const firstPassKV =
+        a.type === "glm_moe_dsa" && p.pass
+          ? catalogState(m, s, a.profiles[p.weightLayer!])
+          : [];
+      if (firstPassKV.length)
+        add("first-pass-kv", 880, 600, {
+          title: `First-pass KV · Layer ${p.weightLayer}`,
+          category: "input",
+          inputs: [],
+          outputs: firstPassKV,
+          description: "第二轮同时读取首轮选中的稀疏位置及本轮局部窗口。",
+        });
       add("attention-core", 220, 840, {
         title: p.kind === "dsa" ? "Sparse Attention Core" : "Attention Core",
         subtitle: `${p.window ? "Local" : "Causal"} · ${p.gated ? "output gate" : "standard output"}`,
         category: "attention",
-        inputs: [query, key, value],
+        inputs: [query, key, value, ...firstPassKV],
         params: 0,
         parameterStatus: "known",
         outputs: [
@@ -710,6 +758,8 @@ export function buildCatalogGraph(
       edge("q-proj", "attention-core", query);
       edge(isMLA ? "kv-expand" : "kv-cache", "attention-core", key);
       edge(isMLA ? "kv-expand" : "kv-cache", "attention-core", value);
+      if (firstPassKV.length)
+        edge("first-pass-kv", "attention-core", firstPassKV[0], "shared");
       if (p.kind === "dsa")
         edge(
           "sparse-indexer",
@@ -740,6 +790,52 @@ export function buildCatalogGraph(
         "out-proj",
         tensor("context", [b, q, p.heads * p.valueDim], ["B", "S", "Nq×Dv"]),
       );
+    } else if (p.kind === "mamba3" || p.kind === "difftpa") {
+      const state = catalogState(m, s, p);
+      const recurrent = p.kind === "mamba3";
+      const signal = Number(a.text.num_signal_heads_diff);
+      const rank = Number(a.text.tpa_rank);
+      add("input-proj", 0, 220, {
+        title: recurrent
+          ? "Mamba-3 MIMO Projection"
+          : "Factorized K/V Projections",
+        category: "operation",
+        subtitle: recurrent
+          ? `MIMO rank ${a.text.mamba_mimo_dim}`
+          : `TPA rank ${rank}`,
+        description: recurrent
+          ? "从输入产生选择性状态更新与读出参数。"
+          : "每个 token 的 K 和 V 分别由头因子与特征因子相乘得到。",
+      });
+      edge("mixer-input", "input-proj");
+      const pastState = catalogState(m, { ...s, sequence: 0 }, p);
+      add("state-in", 440, 220, {
+        title: recurrent ? "Previous SSM State" : "Previous Expanded K/V",
+        category: "input",
+        inputs: [],
+        outputs: pastState,
+      });
+      add("state-update", 0, 440, {
+        title: recurrent
+          ? "Mamba-3 Trapezoidal State Update"
+          : "Differential Tensor-product Attention",
+        subtitle: recurrent
+          ? "Selective SSM"
+          : `${signal} signal + ${p.kvHeads} noise heads`,
+        category: "attention",
+        inputs: [hidden, ...pastState],
+        outputs: [hidden, ...state],
+        description: recurrent
+          ? "更新 FP32 主状态并执行多输入、多输出读出。"
+          : "用噪声头对信号头的注意力结果做差分，再门控输出。发布实现存储展开的 K/V。",
+      });
+      edge("input-proj", "state-update");
+      edge("state-in", "state-update", pastState[0], "shared");
+      add("out-proj", 0, 660, {
+        title: "Output Projection",
+        category: "operation",
+      });
+      edge("state-update", "out-proj");
     } else if (
       ["delta", "kda", "lightning", "mamba", "conv", "mlstm"].includes(p.kind)
     ) {
@@ -845,7 +941,7 @@ export function buildCatalogGraph(
         "compressed_kv",
         [b, p.ratio ? Math.floor(total / p.ratio) : 0, m.headDim],
         ["B", "C", "D"],
-        "DeepSeek V4 按层独立压缩；不是 V4.1 的跨层共享缓存。",
+        "当前层按压缩率分组，保留已完成的压缩条目。",
       );
       add("q-proj", 0, 220, {
         title: "Query Low-rank Projection",

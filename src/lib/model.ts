@@ -167,7 +167,7 @@ export function normalizeConfig(value: unknown): ModelConfig {
       ? " 检测到 text_config；当前不支持完整多模态图，请单独导入受支持的文本模型配置。"
       : "";
     throw new Error(
-      `暂不支持 model_type="${String(raw.model_type ?? "未提供")}"。可从模型库选择已适配架构（含 111 个画廊条目），或使用其标准配置。${nested}`,
+      `暂不支持 model_type="${String(raw.model_type ?? "未提供")}"。可从模型库选择已适配架构，或使用其标准配置。${nested}`,
     );
   }
   const family = raw.model_type as ModelFamily;

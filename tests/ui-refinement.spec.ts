@@ -1,4 +1,4 @@
-import { openQwenModel } from "./model-selection";
+import { galleryCount, openQwenModel } from "./model-selection";
 import { expect, test } from "@playwright/test";
 
 test("tools menu supports keyboard navigation, restores focus, and preserves canvas state", async ({
@@ -93,11 +93,11 @@ test("model library keeps stable search controls and clears combined filters", a
   await expect(page.locator(".gallery-empty")).toBeVisible();
   expect(await page.locator(".gallery-filters").boundingBox()).toEqual(before);
   await page.getByRole("button", { name: "清除条件，查看全部" }).click();
-  await expect(page.locator(".gallery-card")).toHaveCount(111);
+  await expect(page.locator(".gallery-card")).toHaveCount(galleryCount);
   await expect(page.getByLabel("搜索模型库")).toBeFocused();
   await page.getByLabel("搜索模型库").fill("Gemma4 E2B");
   await page.getByRole("button", { name: "清空搜索", exact: true }).click();
-  await expect(page.locator(".gallery-card")).toHaveCount(111);
+  await expect(page.locator(".gallery-card")).toHaveCount(galleryCount);
   await expect(page.getByLabel("搜索模型库")).toBeFocused();
 });
 

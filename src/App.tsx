@@ -1541,8 +1541,9 @@ export default function App() {
               </strong>
             </div>
             <div className="stat">
-              <span>Transformer 层</span>
+              <span>{model.catalog && model.catalog.distinctLayers !== model.layers ? "独立层 / 调用" : "Transformer 层"}</span>
               <strong>
+                {model.catalog && model.catalog.distinctLayers !== model.layers && `${model.catalog.distinctLayers} / `}
                 {model.layers}
                 <small>layers</small>
               </strong>
@@ -1743,6 +1744,8 @@ export default function App() {
             <p className="architecture-description">
               整体路径 · 相同的连续层 / 周期只画一次，右侧 ×
               标记重复次数。残差为加法或架构专用混合；层权重不默认共享。
+              {model.catalog && model.catalog.distinctLayers !== model.layers &&
+                ` 图中展开 ${model.layers} 次调用，共用 ${model.catalog.distinctLayers} 组层权重。`}
               {model.catalog && model.catalog.loops > 1
                 ? ` 主干按 ${model.catalog.loops} 轮执行，跨轮共享权重。`
                 : ""}

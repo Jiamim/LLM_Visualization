@@ -57,11 +57,13 @@ export default function GalleryDialog({
     selection ? { [selection.entryId]: selection.variantId } : {},
   );
   const dialog = useRef<HTMLDialogElement>(null),
+    results = useRef<HTMLDivElement>(null),
     searchInput = useRef<HTMLInputElement>(null),
     generation = useRef(0);
   const [query, setQuery] = useState(""),
     [company, setCompany] = useState("all"),
     [kind, setKind] = useState("all"),
+    [releaseOrder, setReleaseOrder] = useState("newest"),
     [loading, setLoading] = useState<string | null>(null),
     [error, setError] = useState("");
   useEffect(() => {
@@ -91,20 +93,29 @@ export default function GalleryDialog({
   );
   const filtered = useMemo(
     () =>
-      modelLibrary.filter(
-        (m) =>
-          matchesLibraryQuery(m, query) &&
-          (company === "all" || m.company === company) &&
-          (kind === "all" ||
-            (kind === "moe"
-              ? /MoE|Sparse/.test(m.decoder)
-              : kind === "hybrid"
-                ? /hybrid|Recurrent/.test(m.decoder) ||
-                  /Mamba|Delta|KDA|Lightning|LIV|mLSTM|CCA/.test(m.layerMix)
-                : !/MoE|Sparse/.test(m.decoder))),
-      ),
-    [query, company, kind],
+      modelLibrary
+        .filter(
+          (m) =>
+            matchesLibraryQuery(m, query) &&
+            (company === "all" || m.company === company) &&
+            (kind === "all" ||
+              (kind === "moe"
+                ? /MoE|Sparse/.test(m.decoder)
+                : kind === "hybrid"
+                  ? /hybrid|Recurrent/.test(m.decoder) ||
+                    /Mamba|Delta|KDA|Lightning|LIV|mLSTM|CCA/.test(m.layerMix)
+                  : !/MoE|Sparse/.test(m.decoder))),
+        )
+        .sort((a, b) => {
+          const dates = a.releaseDate.localeCompare(b.releaseDate);
+          if (dates) return releaseOrder === "newest" ? -dates : dates;
+          return a.name.localeCompare(b.name, "en", { numeric: true });
+        }),
+    [query, company, kind, releaseOrder],
   );
+  useEffect(() => {
+    if (results.current) results.current.scrollTop = 0;
+  }, [query, company, kind, releaseOrder]);
   const select = async (entry: LibraryEntry, variant: ModelVariant) => {
     const id = ++generation.current;
     setLoading(entry.id);
@@ -158,7 +169,7 @@ export default function GalleryDialog({
         </button>
       </div>
       <p className="gallery-intro">
-        {galleryModelCount} 个画廊模型，可按名称、机构或架构检索。
+        {galleryModelCount} 个画廊模型，可按名称、机构或技术检索。
         <a
           href="https://sebastianraschka.com/llm-architecture-gallery/"
           target="_blank"
@@ -176,7 +187,7 @@ export default function GalleryDialog({
             aria-label="搜索模型库"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索模型、机构或注意力类型…"
+            placeholder="搜索模型、机构或技术，如 MLA、短卷积…"
           />
           {query && (
             <button
@@ -211,6 +222,14 @@ export default function GalleryDialog({
           <option value="dense">Dense</option>
           <option value="hybrid">混合 / 递归</option>
         </select>
+        <select
+          aria-label="按发布日期排序"
+          value={releaseOrder}
+          onChange={(e) => setReleaseOrder(e.target.value)}
+        >
+          <option value="newest">最新发布优先</option>
+          <option value="oldest">最早发布优先</option>
+        </select>
       </div>
       <div className="gallery-result-count">
         <span role="status" aria-live="polite">
@@ -229,7 +248,7 @@ export default function GalleryDialog({
           {error}
         </p>
       )}
-      <div className="gallery-results">
+      <div className="gallery-results" ref={results}>
         {filtered.length ? (
           filtered.map((entry) => {
             const variant =
@@ -258,19 +277,32 @@ export default function GalleryDialog({
                       当前模型
                     </span>
                   )}
-                  <span className="gallery-source-kind">
-                    {sourceLabel(variant)}
-                  </span>
+                  <time dateTime={entry.releaseDate}>
+                    {entry.releaseDate} 发布
+                  </time>
                 </div>
                 <h3>{entry.name}</h3>
+                <p className="gallery-tech-summary">{entry.technicalSummary}</p>
+                <ul className="gallery-techniques" aria-label="相关技术">
+                  {entry.techniques.map((technique) => (
+                    <li key={technique.name}>
+                      <a href={technique.url} target="_blank" rel="noreferrer">
+                        {technique.name}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
                 <p className="gallery-mix">{entry.layerMix}</p>
-                <p className="gallery-repo" title={variant.repo}>
-                  {variant.repo}
-                </p>
                 <div className="gallery-tags">
                   <span>{entry.decoder}</span>
                   <span>{variant.context} context</span>
                 </div>
+                <p className="gallery-repo" title={variant.repo}>
+                  <span className="gallery-source-kind">
+                    {sourceLabel(variant)}
+                  </span>{" "}
+                  {variant.repo}
+                </p>
                 <LibraryCachePreview
                   selection={{ entryId: entry.id, variantId: variant.id }}
                   scenario={scenario}
@@ -303,10 +335,22 @@ export default function GalleryDialog({
                   </p>
                 )}
                 <div className="gallery-card-actions">
-                  <a href={variant.configUrl} target="_blank" rel="noreferrer">
-                    配置来源
-                    <ArrowUpRight size={12} />
-                  </a>
+                  <div className="gallery-source-links">
+                    <a
+                      href={entry.factSheetUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      图鉴详情 <ArrowUpRight size={12} />
+                    </a>
+                    <a
+                      href={variant.configUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      配置来源 <ArrowUpRight size={12} />
+                    </a>
+                  </div>
                   <button
                     className="secondary-button"
                     disabled={loading !== null}

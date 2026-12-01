@@ -22,7 +22,7 @@ describe("unified model library", () => {
     expect(loaded.model.deepseek).toBeDefined();
   });
   it("keeps exactly the gallery entries without supplemental models", () => {
-    expect(modelLibraryCount).toBe(111);
+    expect(modelLibraryCount).toBe(galleryModels.length);
     expect(modelLibrary.length).toBe(modelLibraryCount);
     expect(galleryModelCount).toBe(galleryModels.length);
     expect(new Set(modelLibrary.map((e) => e.id)).size).toBe(
@@ -33,6 +33,32 @@ describe("unified model library", () => {
     );
     for (const e of galleryModels)
       expect(modelLibrary.filter((m) => m.id === e.id)).toHaveLength(1);
+  });
+  it("publishes a release date, a source card and linked techniques for every model", () => {
+    for (const entry of modelLibrary) {
+      expect(entry.releaseDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(new Date(entry.releaseDate).toISOString().slice(0, 10)).toBe(
+        entry.releaseDate,
+      );
+      expect(new URL(entry.factSheetUrl).pathname).toBe(
+        `/llm-architecture-gallery/models/${entry.id}/`,
+      );
+      expect(entry.technicalSummary.trim()).not.toBe("");
+      expect(entry.techniques.length).toBeGreaterThan(0);
+      for (const term of entry.techniques) {
+        expect(term.name.trim()).not.toBe("");
+        expect(new URL(term.url).protocol).toBe("https:");
+      }
+    }
+  });
+  it("finds techniques from both the gallery glossary and the Chinese architecture notes", () => {
+    const ids = (query: string) =>
+      modelLibrary
+        .filter((e) => matchesLibraryQuery(e, query))
+        .map((e) => e.id);
+    expect(ids("FarSkip")).toEqual(["instella-moe-16b-a3b"]);
+    expect(ids("短卷积")).toContain("lfm3-1-7b");
+    expect(ids("RMSNorm")).toContain("xlstm-7b");
   });
   it.each(presets)(
     "preserves $id as a retrievable model/configuration without another card",

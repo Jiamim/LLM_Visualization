@@ -4285,6 +4285,12 @@ dialog::backdrop {
   font-size: 11px;
   align-items: center;
 }
+.gallery-card-top time {
+  margin-inline-start: auto;
+  color: #526479;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .gallery-card h3 {
   font-size: 16px;
   line-height: 1.5;
@@ -4304,6 +4310,43 @@ dialog::backdrop {
   font-size: 11px;
   line-height: 1.65;
   color: #62738b;
+}
+.gallery-tech-summary {
+  margin: 0 0 9px;
+  color: #394b63;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.gallery-techniques {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 10px;
+}
+.gallery-techniques a {
+  display: block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #edf3f6;
+  color: #305765;
+  font-size: 11px;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.gallery-techniques a:hover,
+.gallery-techniques a:focus-visible {
+  text-decoration: underline;
+}
+.gallery-card .gallery-repo {
+  margin: 8px 0 0;
+}
+.gallery-source-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
 }
 .gallery-tags span {
   font-size: 10px;
@@ -4527,6 +4570,9 @@ dialog::backdrop {
   .gallery-filters {
     padding-inline: 18px;
     gap: 8px;
+  }
+  .gallery-filters select {
+    min-width: 0;
   }
   .gallery-results {
     padding: 0 18px 18px;
