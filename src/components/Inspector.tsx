@@ -16,8 +16,12 @@ import {
   formatNumber,
   tensorBytes,
   type Tensor,
+  type ModelConfig,
+  type Scenario,
 } from "../lib/model";
+import ModuleCalculation from "./ModuleCalculation";
 import { dimensionNames } from "../lib/presentation";
+import { parameterSummary } from "../lib/module-details";
 
 function TensorCard({
   tensor,
@@ -65,27 +69,34 @@ function TensorCard({
 
 export default function Inspector({
   data,
+  model,scenario,view,nodeId,
   onDrill,
   selectedEdge,
   onClose,
   selectionKey,
 }: {
   data: ModuleData | null;
+  model: ModelConfig;
+  scenario: Scenario;
+  view: View;
+  nodeId: string;
   onDrill: (view: View) => void;
   selectedEdge?: Tensor;
   onClose: () => void;
   selectionKey: string;
 }) {
-  const [tab, setTab] = useState<"tensors" | "details">("tensors");
+  const [preferredTab, setTab] = useState<"tensors" | "details">("tensors");
   const [copyState, setCopyState] = useState<"idle" | "done" | "error">(
     "idle",
   );
   const scroll = useRef<HTMLDivElement>(null);
+  const hasTensors = Boolean(selectedEdge || data?.inputs.length || data?.outputs.length);
+  const tab = hasTensors ? preferredTab : "details";
+  const parameters = data && parameterSummary(data);
   useEffect(() => {
-    setTab("tensors");
     setCopyState("idle");
     scroll.current?.scrollTo(0, 0);
-  }, [selectionKey]);
+  }, [selectionKey, hasTensors]);
   useEffect(() => {
     if (copyState === "idle") return;
     const timer = window.setTimeout(() => setCopyState("idle"), 2200);
@@ -168,7 +179,7 @@ export default function Inspector({
                 aria-label="模块信息"
                 onKeyDown={(event) => {
                   if (
-                    ["ArrowLeft", "ArrowRight", "Home", "End"].includes(
+                    hasTensors && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(
                       event.key,
                     )
                   ) {
@@ -193,6 +204,7 @@ export default function Inspector({
                 <button
                   id="tensor-tab"
                   role="tab"
+                  disabled={!hasTensors}
                   aria-selected={tab === "tensors"}
                   tabIndex={tab === "tensors" ? 0 : -1}
                   aria-controls="inspector-content"
@@ -295,31 +307,21 @@ export default function Inspector({
                 </>
               ) : (
                 <>
-                  <p className="module-description">{data!.description}</p>
-                  {data!.parameterStatus === "unknown" && (
-                    <p>模块参数量：未细分，不能视为零参数。</p>
-                  )}
-                  {data!.params > 0 && (
+                  {!data!.calculation?.steps.some(step=>step[1]===data!.description) && <p className="module-description">{data!.description}</p>}
+                  {parameters && (
                     <div className="parameter-summary">
-                      <span>模块参数量</span>
-                      <strong>{compactNumber(data!.params)}</strong>
-                      <small>{formatNumber(data!.params)} parameters</small>
+                      <span>{parameters.label}</span>
+                      <strong>{data!.params > 0 && data!.parameterStatus !== "unknown" ? compactNumber(data!.params) : parameters.value}</strong>
+                      <small>{data!.params > 0 && data!.parameterStatus !== "unknown" && `${parameters.value} parameters · `}{parameters.note}</small>
                     </div>
                   )}
-                  {data!.formula && (
-                    <>
-                      <div className="inspector-section-title">
-                        计算表达式
-                      </div>
-                      <div className="formula">{data!.formula}</div>
-                    </>
-                  )}
+                  <ModuleCalculation key={selectionKey} data={data!} nodeId={nodeId} model={model} scenario={scenario} view={view}/>
                   {data!.details.length > 0 && (
                     <>
                       <div className="inspector-section-title">模块配置</div>
                       <dl className="config-details">
-                        {data!.details.map(([key, value]) => (
-                          <div key={key}>
+                        {data!.details.map(([key, value], index) => (
+                          <div key={`${key}-${index}`}>
                             <dt>{key}</dt>
                             <dd>{value}</dd>
                           </div>

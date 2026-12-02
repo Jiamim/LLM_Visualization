@@ -215,7 +215,7 @@ export function referenceVisual(
       ? `${tensor.name} [${tensor.shape.join(", ")}]`
       : "状态尺寸未提供",
     window: d.attention?.window ?? null,
-    residualMix: !!d.residual && /mhc|special|mix/i.test(d.title),
+    residualMix: !!d.residual && (d.residualMix === true || /mhc|special|mix/i.test(d.title)),
   };
 }
 

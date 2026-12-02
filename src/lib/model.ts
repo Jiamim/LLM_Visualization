@@ -19,6 +19,8 @@ import {
   catalogMemory,
   type CatalogConfig,
 } from "./catalog";
+import { normalizeOmni, type OmniConfig, type OmniMedia } from "./omni";
+import type { MediaProfile, MediaScenario } from "./reference-multimodal";
 export type ModelFamily =
   | "llama"
   | "qwen2"
@@ -56,6 +58,9 @@ export interface ModelConfig {
   deepseek?: DeepseekConfig;
   gemma?: GemmaConfig;
   catalog?: CatalogConfig;
+  omni?: OmniConfig;
+  mediaProfile?: MediaProfile;
+  officialSource?: { url: string; configUrl: string; revision: string; note?: string; references?: string[] };
   gallery?: {
     id: string;
     name: string;
@@ -74,6 +79,8 @@ export interface Scenario {
   cedExecution?: "reference" | "bounded";
   image?: { count: number; gridH: number; gridW: number };
   audio?: { enabled: boolean; frames: number };
+  omniMedia?: OmniMedia;
+  media?: MediaScenario;
 }
 
 export type AxisRole =
@@ -138,6 +145,7 @@ export function parseConfig(text: string): ModelConfig {
 export function normalizeConfig(value: unknown): ModelConfig {
   if (!isRecord(value)) throw new Error("配置必须是一个 JSON 对象。");
   const raw = value;
+  if (raw.model_type === "qwen3_omni_moe") return normalizeOmni(raw);
   const candidate = catalogText(raw);
   if (
     CATALOG_TYPES.has(candidate.type) ||

@@ -16,6 +16,7 @@ import {
   createReferenceObject,
   overviewMatrixGeometry,
   disposeReferenceGroup,
+  textSprite,
   vectorStrip,
   type ReferenceObject,
 } from "../rendering/reference-primitives";
@@ -596,7 +597,7 @@ export default function TensorCanvas3D(props: TensorCanvasProps) {
 
   useEffect(() => {
     const state = runtime.current;
-    if (!state) return;
+    if (!state || !ready) return;
     disposeGroup(state.content);
     state.objects.clear();
     state.flows = [];
@@ -645,14 +646,23 @@ export default function TensorCanvas3D(props: TensorCanvasProps) {
       mid.z -= edge.data?.residual ? 1.4 : 0.5;
       if (edge.data?.residual) mid.x -= 11;
       const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+      const optional = edge.data?.optional === true;
+      const color = optional ? (edge.data?.active ? "#477b84" : "#778999") : edge.data?.residual ? "#bd6f35" : "#9baabe";
       const line = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(curve.getPoints(20)),
-        new THREE.LineBasicMaterial({
-          color: edge.data?.residual ? "#bd6f35" : "#9baabe",
+        optional ? new THREE.LineDashedMaterial({ color, dashSize: 0.55, gapSize: 0.32 }) : new THREE.LineBasicMaterial({
+          color,
           transparent: true,
           opacity: 0.6,
         }),
       );
+      if (optional) {
+        line.computeLineDistances();
+        const label = textSprite("optional", immersive ? "#c0dbe0" : "#465c70", 0.95);
+        label.position.copy(curve.getPoint(0.55));
+        label.position.y += 0.4;
+        state.content.add(label);
+      }
       state.content.add(line);
       const arrow = new THREE.Mesh(
         new THREE.ConeGeometry(0.075, 0.25, 6),
@@ -664,7 +674,7 @@ export default function TensorCanvas3D(props: TensorCanvasProps) {
         curve.getTangent(0.88).normalize(),
       );
       state.content.add(arrow);
-      if (immersive) {
+      if (immersive && (!optional || edge.data?.active === true)) {
         const marker = vectorStrip(
           2.0,
           source.block.tensor?.shape.at(-1) ?? 16,

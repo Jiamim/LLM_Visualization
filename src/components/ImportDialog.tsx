@@ -8,7 +8,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { parseConfig, type ModelConfig } from "../lib/model";
+import { isRecord, normalizeConfig, type ModelConfig } from "../lib/model";
 import { fetchConfig, MAX_CONFIG_BYTES } from "../lib/huggingface";
 
 export default function ImportDialog({
@@ -67,7 +67,28 @@ export default function ImportDialog({
           : json;
       if (content.length > MAX_CONFIG_BYTES)
         throw new Error("配置内容超过 2 MiB 上限。");
-      const config = parseConfig(content);
+      let raw: unknown;
+      try {
+        raw = JSON.parse(content);
+      } catch {
+        throw new Error("JSON 格式不正确，请检查引号、逗号和括号。");
+      }
+      const { matchMultimodalSnapshot } = await import("../data/multimodal-models");
+      const snapshot = isRecord(raw)
+        ? await matchMultimodalSnapshot(raw, tab === "hub" ? repo.trim() : undefined)
+        : undefined;
+      let config: ModelConfig;
+      if (snapshot && isRecord(raw)) {
+        if (tab === "hub") {
+          const { loadLibraryModel } = await import("../data/model-library");
+          config = (await loadLibraryModel({ entryId: snapshot.id, variantId: "official" })).model;
+        } else {
+          // Identical config files may be shared by a base, instruct or thinking release.
+          // A pasted/file import supplies geometry, not a checkpoint identity.
+          const { referenceModel } = await import("../lib/reference-multimodal");
+          config = referenceModel(raw, snapshot.mediaProfile!, snapshot.variants[0].backboneFields);
+        }
+      } else config = normalizeConfig(raw);
       if (controller.signal.aborted) return;
       onImport(
         config,

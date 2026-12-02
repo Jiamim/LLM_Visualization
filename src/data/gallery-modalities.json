@@ -1,0 +1,479 @@
+{
+  "gemma-3-27b": {
+    "inputs": [
+      "image"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "mistral-small-3-1-24b": {
+    "inputs": [
+      "image"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "llama-4-maverick": {
+    "inputs": [
+      "image"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "mistral-large-3": {
+    "inputs": [
+      "image"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "gemma-4-31b": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "gemma-4-26b-a4b": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "gemma-4-12b": {
+    "inputs": [
+      "image",
+      "video",
+      "audio"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "omni"
+  },
+  "kimi-k2-5": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "qwen3-5-397b": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "mistral-small-4": {
+    "inputs": [
+      "image"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "gemma-4-e2b": {
+    "inputs": [
+      "image",
+      "video",
+      "audio"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "omni"
+  },
+  "gemma-4-e4b": {
+    "inputs": [
+      "image",
+      "video",
+      "audio"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "omni"
+  },
+  "qwen3-6-35b-a3b": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "kimi-k2-6": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "qwen3-6-27b": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "xiaomi-mimo-v2-5-310b": {
+    "inputs": [
+      "image",
+      "video",
+      "audio"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "omni"
+  },
+  "command-a-218b-a25b": {
+    "inputs": [
+      "image"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "kimi-k2-7-code": {
+    "inputs": [
+      "image"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "minimax-m3-428b": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "inkling": {
+    "inputs": [
+      "image",
+      "audio"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "omni"
+  },
+  "btl-3-27b": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "kimi-k3": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "muse-glimmer-30b": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "qwen3-8-27b": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "ornith-1-5-35b-a3b": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "glm-5-3-flash": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "qwen3-8-flash-next-125b-a6b": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "deepseek-v4-1-flash": {
+    "inputs": [
+      "image"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "step-5-preview-600b": {
+    "inputs": [
+      "image"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "xiaomi-mimo-v2-6-flash-rl-309b": {
+    "inputs": [
+      "image",
+      "video",
+      "audio"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "omni"
+  },
+  "xiaomi-mimo-v2-6-pro-rl-1-02t": {
+    "inputs": [
+      "image",
+      "video",
+      "audio"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "omni"
+  },
+  "ember-1": {
+    "inputs": [
+      "image"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "muse-spark-open-816b-a42b": {
+    "inputs": [
+      "image",
+      "video",
+      "audio"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "omni"
+  },
+  "nemotron-3-5-super-vl-120b-a12b": {
+    "inputs": [
+      "image"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "minimax-m3-1-flash-428b": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "mistral-large-4": {
+    "inputs": [
+      "image"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "longcat-2-5-1-6t-a48b": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "kimi-k3-1-pro": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "nous-research-arete-27b": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "inkling-2-small": {
+    "inputs": [
+      "image"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "tencent-hy4-flash-220b-a12b": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "tencent-hy4-770b-a49b": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "inkling-2-mini": {
+    "inputs": [
+      "image"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  },
+  "dr-tulu2-4b": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
+  }
+}

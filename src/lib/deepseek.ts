@@ -494,20 +494,18 @@ export function deepseekParameters(m: ModelConfig) {
       h +
       3 * h;
   }
-  const draft = d.draftLayers
-    ? d.draftLayers *
+  const draftParts = {
+    projection: h*h*d.draftTargets.length + h,
+    blocks: d.draftLayers *
         (baseAttention +
           (d.draftExperts + 1) * expert +
           router(d.draftExperts) +
           hc +
-          2 * h) +
-      h * h * d.draftTargets.length +
-      h +
-      h +
-      2 * m.vocab * d.draftRank +
-      h +
-      d.draftRank
-    : 0;
+          2 * h),
+    head: h + 2*m.vocab*d.draftRank,
+    confidence: h+d.draftRank,
+  };
+  const draft = d.draftLayers ? Object.values(draftParts).reduce((sum,n)=>sum+n,0) : 0;
   const total = backbone + engram + vision + draft;
   return {
     qProj: h * d.qRank + d.qRank * q,
@@ -527,6 +525,7 @@ export function deepseekParameters(m: ModelConfig) {
     engram,
     vision,
     draft,
+    draftParts,
     layers,
     layerTotals,
     expert,

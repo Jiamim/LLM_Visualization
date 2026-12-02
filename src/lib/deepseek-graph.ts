@@ -1,3 +1,5 @@
+import { optionalEdge } from "./optional-edges";
+import { hyperCalculation } from "./hyper-connections";
 import { MarkerType, type Edge } from "@xyflow/react";
 import type { ModelConfig, Scenario, Tensor } from "./model";
 import { formatBytes, shapeText, validateScenario } from "./model";
@@ -77,6 +79,7 @@ export function buildDeepseekGraph(
         inputs: [hidden],
         outputs: [hidden],
         params: 0,
+        parameterStatus: data.params === undefined ? "unknown" : "known",
         description: "",
         formula: "",
         details: [],
@@ -145,7 +148,9 @@ export function buildDeepseekGraph(
       category: "input",
       inputs: [tensor],
       outputs: [tensor],
-      description: "当前视图的数据边界。",
+      params: 0,
+      formula: `输入边界 → ${tensor.name}`,
+      description: `从上游读取 ${tensor.name}，以原始形状传给本视图的后续算子。`,
     });
   const layerSummary = (i: number) => {
     const lp = layerProfile(m, i);
@@ -276,16 +281,13 @@ export function buildDeepseekGraph(
       });
       nodes.find((n) => n.id === "vision")!.data.inactive =
         !s.image?.count || s.past > 0;
-      edge(
-        "vision",
-        "embedding",
-        nodes.find((n) => n.id === "vision")!.data.outputs[0],
-        "shared",
-        "image token slots",
-      );
+      const visionNode = nodes.find(node => node.id === "vision")!;
+      if (!visionNode.data.inactive) nodes.find(node=>node.id==="embedding")!.data.inputs.push(visionNode.data.outputs[0]);
+      edges.push(optionalEdge("vision","embedding","image token slots", !visionNode.data.inactive, visionNode.data.outputs[0]));
     }
     add("expand", 0, 440, {
       title: "Expand mHC Streams",
+      calculation:hyperCalculation(m,"single-pass","expand"),params:0,
       subtitle: `${d.hc} parallel residual streams`,
       category: "operation",
       inputs: [all],
@@ -367,6 +369,8 @@ export function buildDeepseekGraph(
     );
     add("collapse", 0, 1100, {
       title: "mHC Collapse + Norm",
+      calculation:hyperCalculation(m,"single-pass","collapseNorm"),
+      description: "沿超连接轴加权汇合残差流，再对最后一维做 RMSNorm，形成输出头的输入。",
       subtitle: "Final residual merge",
       category: "norm",
       inputs: [dec],
@@ -445,18 +449,7 @@ export function buildDeepseekGraph(
         description:
           "独立草稿分支读取目标主干层隐藏状态。示意 forward_spec，不模拟接受率或验证循环。",
       });
-      edge(
-        "decoder",
-        "dspark",
-        t(
-          "main_hidden",
-          [b, decLen, d.draftTargets.length * m.hidden],
-          ["B", "Q", "Nt×H"],
-          "目标主干层 attention 输入的 HC 均值，经拼接后输出。",
-        ),
-        "shared",
-        `target layers ${d.draftTargets.join(", ")}`,
-      );
+      edges.push(optionalEdge("decoder", "dspark", `target layers ${d.draftTargets.join(", ")}`));
     }
   } else if (view === "encoder" || view === "decoder") {
     const start = view === "encoder" ? 0 : d.encoderLayers,
@@ -541,6 +534,7 @@ export function buildDeepseekGraph(
     }
     add("hc-pre", 0, 230, {
       title: "mHC Pre-mix",
+      calculation:hyperCalculation(m,"single-pass","read"),
       subtitle: `${d.hc} streams → 1 hidden`,
       category: "operation",
       inputs: [
@@ -571,6 +565,7 @@ export function buildDeepseekGraph(
     edge("attn-norm", "attention");
     add("hc-post", 0, 920, {
       title: "mHC Attention Merge",
+      calculation:hyperCalculation(m,"single-pass","write"),params:0,
       subtitle: "Post gate + residual mixing",
       category: "operation",
       inputs: [
@@ -588,19 +583,22 @@ export function buildDeepseekGraph(
       outputs: [stream],
       description:
         "post gate 扩展 attention 输出，与 Sinkhorn 约束的 HC×HC 残差混合矩阵组合；并非普通 residual add。",
-      formula: "post × attn_out + comb @ residual",
+      formula: "post × attn_out + combᵀ @ residual",
     });
     edge("attention", "hc-post");
     edge(first, "hc-post", stream, "residual");
     add("ffn-pre", 420, 230, {
       title: "mHC FFN Pre-mix",
+      calculation:hyperCalculation(m,"single-pass","read",true),
       subtitle: "Attention pre-mix → FFN",
       category: "operation",
       inputs: [
         stream,
         t("attn_pre_mix", [b, q, d.hc], ["B", "Q", "HC"], undefined, "float32"),
       ],
-      outputs: [hidden],
+      outputs: [hidden,t("next_pre_mix",[b,q,d.hc],["B","Q","HC"],undefined,"float32"),
+        t("post_gate",[b,q,d.hc],["B","Q","HC"],undefined,"float32"),
+        t("residual_mix",[b,q,d.hc,d.hc],["B","Q","HC","HC"],undefined,"float32")],
       params: p.hc / 2,
       description:
         "使用 attention 子层生成的 pre_mix；FFN 的 pre_mix 传递给下一 Transformer 层。",
@@ -619,14 +617,21 @@ export function buildDeepseekGraph(
     edge("ffn-norm", "mlp");
     add("ffn-post", 420, 920, {
       title: "mHC FFN Merge",
+      calculation:hyperCalculation(m,"single-pass","write",true),params:0,
+      formula:"post × ffn_out + combᵀ @ residual",
       subtitle: "Output residual stream",
       category: "operation",
-      inputs: [hidden, stream],
+      inputs: [hidden, stream,t("post_gate",[b,q,d.hc],["B","Q","HC"],undefined,"float32"),
+        t("residual_mix",[b,q,d.hc,d.hc],["B","Q","HC","HC"],undefined,"float32")],
       outputs: [stream],
       description: "恢复并行残差流并传递到下一块。",
     });
     edge("mlp", "ffn-post");
     edge("hc-post", "ffn-post", stream, "residual");
+    for (const [read,write] of [["hc-pre","hc-post"],["ffn-pre","ffn-post"]]){
+      const gates=nodes.find(n=>n.id===read)!.data.outputs.slice(2);
+      for(const gate of gates)edge(read,write,gate,"shared",gate.name);
+    }
   } else if (view === "attention") {
     boundary("attn-input", 420, 0, "Normalized Input");
     add("q-lora", 0, 220, {
@@ -955,7 +960,7 @@ export function buildDeepseekGraph(
       params: p.router,
       description:
         "文本与图像使用不同 correction bias 选择专家；最终权重来自未加 bias 的原始分数。",
-      formula: "sqrt(softplus(x @ Wᵀ)) + selection_bias",
+      formula: `s = ${d.text.scoring_func??"sqrtsoftplus"}(x @ Wᵀ / temperature)\nselection = s + modality_bias`,
     });
     edge("mlp-input", "router");
     add("route", 0, 440, {
@@ -975,7 +980,7 @@ export function buildDeepseekGraph(
       ],
       description:
         "选择与归一化路由权重。具体专家分配未知；展示配置可确定的 Top-K 槽位。",
-      formula: "topk(scores+bias) → normalize(raw_scores) × route_scale",
+      formula: "ids = TopK(selection)\nweights = gather(s, ids) → configured normalization and scaling",
     });
     edge("router", "route", score);
     add("dispatch", 0, 660, {
@@ -1184,6 +1189,8 @@ export function buildDeepseekGraph(
     edge("patch-embed", "vision-blocks", emb);
     add("vision-norm", 0, 660, {
       title: "Final Vision Norm",
+      description: "逐个视觉 patch 沿特征轴做 RMSNorm，保持 patch 数与隐藏宽度。",
+      formula: "y = weight ⊙ x / sqrt(mean(x²) + eps)",
       subtitle: "RMSNorm",
       category: "norm",
       inputs: [emb],
@@ -1338,6 +1345,8 @@ export function buildDeepseekGraph(
       subtitle: `Layers ${d.draftTargets.join(", ")}`,
       category: "attention",
       inputs: [main],
+      params:p.draftParts.projection,
+      formula:"main_x = RMSNorm(Linear(concat(target_layer_taps)))",
       outputs: [t("main_x", [b, s.sequence, m.hidden], ["B", "S", "H"])],
       description:
         "读取目标层 attention 入口的 HC 均值，拼接后投影与 RMSNorm；不是这些层的最终输出。",
@@ -1349,6 +1358,8 @@ export function buildDeepseekGraph(
       category: "embedding",
       inputs: [t("current_token", [b, 1], ["B", "1"], undefined, "int64")],
       outputs: [draft],
+      params:0,
+      details:[["权重共享","复用主干词嵌入表，草稿分支新增权重为 0。"]],
       description:
         "当前 token 放在首位，其余为 noise token；共享主干 embedding，并扩展 HC 流。共享权重不重复计入 DSpark 参数。",
     });
@@ -1358,8 +1369,8 @@ export function buildDeepseekGraph(
       category: "mlp",
       inputs: [draft, t("main_x", [b, s.sequence, m.hidden], ["B", "S", "H"])],
       outputs: [draft],
-      params: p.draft,
-      description: `草稿 MoE 使用 ${d.draftExperts} 个专家、Top-${d.draftTopExperts}。Prefill 的 forward_spec 只初始化窗口缓存；Decode 才运行草稿块。此节点参数汇总全部独立草稿权重。`,
+      params: p.draftParts.blocks,
+      description: `草稿 MoE 使用 ${d.draftExperts} 个专家、Top-${d.draftTopExperts}。Prefill 的 forward_spec 只初始化窗口缓存，Decode 时运行草稿块。`,
       details: [
         ["active stage", s.past === 0 ? "cache seeding only" : "draft forward"],
         ["new draft positions", String(l)],
@@ -1374,6 +1385,8 @@ export function buildDeepseekGraph(
     edge("draft-embed", "draft-blocks", draft);
     add("draft-head", 0, 660, {
       title: "Shared LM Head + Markov",
+      params:p.draftParts.head,
+      details:[["最终 RMSNorm",String(m.hidden)],["Markov 权重",`两张 ${m.vocab} × ${d.draftRank} 的矩阵`],["权重共享","主干词表输出头的参数只在主干合计中统计。"]],
       subtitle: "Autoregressive bias within block",
       category: "output",
       inputs: [draft],
@@ -1400,6 +1413,8 @@ export function buildDeepseekGraph(
     edge("draft-blocks", "draft-head", draft);
     add("draft-confidence", 0, 880, {
       title: "Confidence Scores",
+      params:p.draftParts.confidence,
+      details:[["投影输入宽度",`${m.hidden} + ${d.draftRank}`],["输出","每个草稿位置一个分数"]],
       subtitle: "Per draft position",
       category: "output",
       inputs: [

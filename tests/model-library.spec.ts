@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { galleryCount, selectModel } from "./model-selection";
+import { galleryCount, libraryCount, selectModel } from "./model-selection";
 import { readFileSync } from "node:fs";
 
 test.beforeEach(async ({ page }) => {
@@ -15,9 +15,9 @@ test("sidebar and header open the same deduplicated searchable models", async ({
     .getByRole("button", { name: "选择或搜索模型", exact: true })
     .click();
   await expect(
-    page.getByRole("dialog", { name: `全部模型 ${galleryCount}` }),
+    page.getByRole("dialog", { name: `全部模型 ${libraryCount}` }),
   ).toBeVisible();
-  await expect(page.locator(".gallery-card")).toHaveCount(galleryCount);
+  await expect(page.locator(".gallery-card")).toHaveCount(libraryCount);
   await expect(page.locator(".gallery-card[data-current]")).toHaveAttribute(
     "data-gallery-id",
     "deepseek-v4-1-flash",
@@ -27,7 +27,7 @@ test("sidebar and header open the same deduplicated searchable models", async ({
     `${galleryCount} 个画廊模型`,
   );
   await expect(page.locator(".gallery-intro")).not.toContainText("补充模型");
-  for (const query of ["Qwen2.5", "Mistral-7B"]) {
+  for (const query of ["unlisted-model-99999b", "mistral-7b-v0.1"]) {
     await page.getByLabel("搜索模型库").fill(query);
     await expect(page.locator(".gallery-card")).toHaveCount(0);
     await expect(page.locator(".gallery-empty")).toBeVisible();
@@ -47,12 +47,12 @@ test("sidebar and header open the same deduplicated searchable models", async ({
   }
   await page.getByRole("button", { name: "关闭模型库" }).click();
   await page
-    .getByRole("button", { name: `模型库 ${galleryCount}`, exact: true })
+    .getByRole("button", { name: `模型库 ${libraryCount}`, exact: true })
     .click();
-  await expect(page.locator(".gallery-card")).toHaveCount(galleryCount);
+  await expect(page.locator(".gallery-card")).toHaveCount(libraryCount);
   await page.keyboard.press("Escape");
   await expect(
-    page.getByRole("button", { name: `模型库 ${galleryCount}`, exact: true }),
+    page.getByRole("button", { name: `模型库 ${libraryCount}`, exact: true }),
   ).toBeFocused();
 });
 
@@ -116,7 +116,7 @@ test("custom imports are reachable from the library and remain identified separa
   );
   await page.getByRole("button", { name: "选择或搜索模型" }).click();
   await expect(page.locator(".gallery-card[data-current]")).toHaveCount(0);
-  await expect(page.locator(".gallery-card")).toHaveCount(galleryCount);
+  await expect(page.locator(".gallery-card")).toHaveCount(libraryCount);
 });
 
 test("the model selector works from the mobile configuration drawer", async ({

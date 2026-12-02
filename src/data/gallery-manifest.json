@@ -1,7 +1,7 @@
 {
-  "snapshotDate": "2026-12-01",
+  "snapshotDate": "2026-12-02",
   "source": "https://sebastianraschka.com/llm-architecture-gallery/",
-  "count": 135,
+  "count": 138,
   "techniqueUrls": {
     "RMSNorm": "https://sebastianraschka.com/llms-from-scratch/ch04/09_rmsnorm/",
     "Hybrid Attention": "https://sebastianraschka.com/llm-architecture-gallery/hybrid-attention/",
@@ -4973,6 +4973,123 @@
       "revision": "57f5a39960c14d83c65a5d914aefe250a290bd20",
       "configUrl": "https://huggingface.co/ai-sage/GigaChat4-708B-A41B/blob/57f5a39960c14d83c65a5d914aefe250a290bd20/config.json",
       "modelType": "gigachat4"
+    },
+    {
+      "id": "olmicro-2-7b",
+      "name": "Olmicro (2.7B)",
+      "company": "Ai2",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-olmicro-2-7b",
+      "releaseDate": "2026-11-30",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/olmicro-2-7b/",
+      "techniques": [
+        "RMSNorm",
+        "Hybrid Attention",
+        "GQA",
+        "Gated Attention",
+        "NoPE",
+        "QK-Norm",
+        "ShortConv",
+        "SiLU"
+      ],
+      "technicalSummary": "以 4 层 Gated DeltaNet 加 1 层全局门控 GQA 为一组，重复 6 次。全模型采用 NoPE，DeltaNet 对 Q/K/V 分别使用短卷积，混合器和 SwiGLU 前馈前后均有 RMSNorm。",
+      "configUrls": [
+        "https://huggingface.co/allenai/olmicro-2.7b-base/blob/main/config.json"
+      ],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://allenai.org/papers/olmicro"
+        }
+      ],
+      "attention": "Gated DeltaNet and gated GQA with 16 query heads and 8 KV heads",
+      "decoder": "Dense hybrid",
+      "layerMix": "24 Gated DeltaNet + 6 full GQA",
+      "context": "65,536",
+      "scale": "2.69B parameters (2.53B non-embedding)",
+      "repo": "allenai/olmicro-2.7b-base",
+      "configPath": "olmicro-2-7b.json",
+      "error": null,
+      "revision": "7a7826f1f95306b8e8f11da69a4ae6905dceab89",
+      "configUrl": "https://huggingface.co/allenai/olmicro-2.7b-base/blob/7a7826f1f95306b8e8f11da69a4ae6905dceab89/config.json",
+      "modelType": "olmicro"
+    },
+    {
+      "id": "amazon-ergo-1-1t-a55b",
+      "name": "Amazon Ergo (1.1T-A55B)",
+      "company": "Amazon",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-amazon-ergo-1-1t-a55b",
+      "releaseDate": "2026-12-01",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/amazon-ergo-1-1t-a55b/",
+      "techniques": [
+        "RMSNorm",
+        "MoE",
+        "GQA",
+        "SWA",
+        "QK-Norm",
+        "RoPE",
+        "NoPE"
+      ],
+      "technicalSummary": "局部 GQA 使用 512-token 窗口与 RoPE，每第 4 层切换为全局 NoPE。首层为稠密 ReLU² 前馈，后 63 层每个 token 选 8/256 个路由专家，并叠加一个共享专家。",
+      "configUrls": [
+        "https://huggingface.co/Amazon-FMR/Ergo/blob/main/config.json"
+      ],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://www.aboutamazon.com/amazon-ergo"
+        }
+      ],
+      "attention": "GQA with 64 query heads, 8 KV heads, and Q/K RMSNorm. Local layers use RoPE and global layers use NoPE.",
+      "decoder": "Sparse MoE",
+      "layerMix": "48 sliding-window GQA + 16 global GQA",
+      "context": "1,048,576",
+      "scale": "1.1T total, 55B active (5.0% active)",
+      "repo": "Amazon-FMR/Ergo",
+      "configPath": "amazon-ergo-1-1t-a55b.json",
+      "error": null,
+      "revision": "5700ec7df58ec686f71aff5705e640c03aa530f9",
+      "configUrl": "https://huggingface.co/Amazon-FMR/Ergo/blob/5700ec7df58ec686f71aff5705e640c03aa530f9/config.json",
+      "modelType": "ergo"
+    },
+    {
+      "id": "dr-tulu2-4b",
+      "name": "DR-Tulu2 (4B)",
+      "company": "Ai2",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-dr-tulu2-4b",
+      "releaseDate": "2026-12-01",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/dr-tulu2-4b/",
+      "techniques": [
+        "RMSNorm",
+        "Hybrid Attention",
+        "GQA",
+        "Gated Attention",
+        "QK-Norm",
+        "RoPE",
+        "ShortConv",
+        "SiLU"
+      ],
+      "technicalSummary": "基于 Qwen3.5-4B 强化学习的深度研究模型。24 层 Gated DeltaNet 与 8 层全局 GQA 交替，全注意力每头 256 维中的 64 维应用 RoPE；保留视觉编码器，发布评测聚焦文本和搜索工具。",
+      "configUrls": [
+        "https://huggingface.co/allenai/DR-Tulu2-4B/blob/main/config.json"
+      ],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://allenai.org/papers/dr-tulu2"
+        }
+      ],
+      "attention": "Gated DeltaNet and gated GQA with 16 query heads and 4 KV heads",
+      "decoder": "Dense hybrid",
+      "layerMix": "24 Gated DeltaNet + 8 full GQA",
+      "context": "262,144 in config",
+      "scale": "4.54B total (including the vision encoder)",
+      "repo": "allenai/DR-Tulu2-4B",
+      "configPath": "dr-tulu2-4b.json",
+      "error": null,
+      "revision": "bde87918a2252548660c1ed7cdb46bc87fc341d9",
+      "configUrl": "https://huggingface.co/allenai/DR-Tulu2-4B/blob/bde87918a2252548660c1ed7cdb46bc87fc341d9/config.json",
+      "modelType": "qwen3_5",
+      "sourceNote": "配置保留视觉分支。MTP 字段为 1，发布权重索引未列出 MTP 参数；语言主干和视觉编码器分别统计。"
     }
   ]
 }

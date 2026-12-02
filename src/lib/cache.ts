@@ -259,9 +259,10 @@ export function cacheReport(m: ModelConfig, s: Scenario): CacheReport {
       .filter((p) => p.kind !== "ffn" && catalogState(m, s, p).length === 0)
       .map((p) => p.index) ?? [];
   const partial =
-    !!m.catalog?.partialCache || !!m.deepseek || unknownLayers.length > 0;
+    !!m.catalog?.partialCache || !!m.deepseek || !!m.omni?.speech || unknownLayers.length > 0;
   const text = m.catalog?.text ?? m.gemma?.text ?? m.deepseek?.text ?? m.raw;
   const notes = [
+    ...(m.omni ? ["仅统计 Thinker 语言主干的 KV，Prefill 的 S 已含媒体特征和边界标记。语音输出分支的缓存与声学工作区另计。"] : []),
     "按开启推理缓存估算，T = P + S；B 个序列等长、独立存储，不计前缀共享、分页对齐、预分配空位及峰值显存。",
     "当前 dtype 用于浮点 K/V；标为 float32 的递归与压缩状态始终按 4 bytes。权重量化配置不自动改变 KV 精度。",
     ...(m.catalog

@@ -4,6 +4,8 @@ import type { ModelConfig, Scenario, Tensor } from "./model";
 import { gemmaLayer } from "./gemma";
 import { layerProfile } from "./deepseek";
 import { NODE_HEIGHT, NODE_WIDTH } from "./presentation";
+import { placeOptionalEdges } from "./optional-edges";
+import { completeModuleDetails } from "./module-details";
 
 export interface LayerRun {
   start: number;
@@ -16,6 +18,7 @@ export function layerSignature(model: ModelConfig, index: number): string {
     const { index: _, weightLayer, source, ...profile } = model.catalog.profiles[index];
     return JSON.stringify({
       ...profile,
+      visualTap: (model.omni?.vision.deepstack ?? model.mediaProfile?.deepstack)?.[index],
       // Adjacent calls can share a diagram when they use the same weight offset.
       weightOffset: weightLayer === undefined ? undefined : index - weightLayer,
       source: source === index ? "self" : source,
@@ -233,7 +236,7 @@ function expandUnit(
   entry.data.repeat = count;
   entry.data.drill = "layer";
   // Side inputs such as PLE slices are not the sequential block output.
-  const exitIds = ["ffn-post", "layer-scale", "mlp-residual", "output"];
+  const exitIds = ["deepstack-add", "ffn-post", "layer-scale", "mlp-residual", "output"];
   const exit =
     exitIds.map((name) => nodes.find((n) => n.id === id(name))).find(Boolean) ??
     nodes.at(-1)!;
@@ -340,6 +343,11 @@ export function buildArchitecture(
     edges: Edge[] = [],
     ports = new Map<string, { entry: string; exit: string }>();
   const architectureSections: NonNullable<ModelGraph["sections"]> = [];
+  const attachments = new Set(overview.edges.filter(e => e.data?.optional).flatMap(e => [e.source, e.target]));
+  for (const e of overview.edges) if (!e.data?.optional) {
+    attachments.delete(e.source);
+    attachments.delete(e.target);
+  }
   let y = 0;
   for (const node of overview.nodes) {
     const trunk =
@@ -353,7 +361,7 @@ export function buildArchitecture(
       };
       nodes.push(clone);
       ports.set(node.id, { entry: node.id, exit: node.id });
-      y += NODE_HEIGHT + 110;
+      if (!attachments.has(node.id)) y += NODE_HEIGHT + 110;
       continue;
     }
     const start =
@@ -440,6 +448,30 @@ export function buildArchitecture(
     const from = ports.get(edge.source),
       to = ports.get(edge.target);
     if (from && to) {
+      const visualLayers = model.omni?.vision.deepstack ?? model.mediaProfile?.deepstack;
+      if (visualLayers && edge.data?.route === "DeepStack") {
+        const targets = nodes.filter(n => n.id.endsWith("/deepstack-source"));
+        for (const target of targets) {
+          const feature = target.data.outputs[0];
+          target.data.inputs = [feature];
+          target.data.formula = "feature = deepstack_features[tap_index]";
+          target.data.description = "读取视觉编码器在对应 ViT 层的合并特征，交给当前语言层的视觉位置残差加法。";
+          completeModuleDetails(target, model, "layer");
+          edges.push({...edge,id:`outer/${edge.id}/${target.id}`,source:from.exit,target:target.id,
+            label:`optional · ViT L${visualLayers[target.data.layerIndex!]}`,
+            data:{...edge.data,tensor:feature,shared:true}});
+        }
+        if (targets.length) continue;
+        // Without visual input there are no injection nodes in the execution
+        // graph. Keep the capability link to the expanded trunk's entry.
+      }
+      if (model.mediaProfile?.crossAttention && edge.source === "vision" && edge.target === "decoder") {
+        const mixers = nodes.filter(n => n.id.endsWith("/mixer") && model.catalog?.profiles[n.data.layerIndex!]?.kind === "cross");
+        for (const mixer of mixers) {
+          edges.push({...edge, id:`outer/${edge.id}/${mixer.id}`, source:from.exit, target:mixer.id});
+        }
+        if (mixers.length) continue;
+      }
       if (model.gemma && edge.source === "ple" && edge.target === "decoder") {
         for (const target of nodes.filter((n) =>
           n.id.endsWith("/ple-source"),
@@ -501,6 +533,22 @@ export function buildArchitecture(
         edge.sourceHandle = "right-out";
         edge.targetHandle = "side-in";
       }
+  }
+  // Keep capability-only nodes beside the trunk. Align input attachments with
+  // their earliest consumer and output heads with the last condition they need.
+  if (attachments.size) {
+    const positions = new Map(nodes.map(n => [n.id,n.position.y]));
+    const sideNodes = nodes.filter(n => attachments.has(n.id)).map(n => {
+      const outgoing = edges.filter(e => e.source === n.id).map(e => positions.get(e.target)!);
+      const incoming = edges.filter(e => e.target === n.id).map(e => positions.get(e.source)!);
+      return {node:n, top:outgoing.length ? Math.min(...outgoing) : Math.max(...incoming)};
+    }).sort((a,b) => a.top - b.top);
+    let nextY = 0;
+    for (const {node,top} of sideNodes) {
+      node.position = {x:-NODE_WIDTH - 150, y:Math.max(nextY,top - NODE_HEIGHT)};
+      nextY = node.position.y + NODE_HEIGHT + 90;
+    }
+    placeOptionalEdges(nodes,edges);
   }
   // Stable topological order for playback. Frames are decorative and never execute.
   const pending = new Map(

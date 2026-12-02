@@ -196,6 +196,8 @@ describe("DeepSeek parameters and graph", () => {
     expect(p.backbone).toBe(551566180464);
     expect(p.engram).toBe(196928504320);
     expect(p.total).toBe(p.backbone + p.engram + p.vision + p.draft);
+    const draft = buildGraph(model, decode, "dspark", 0);
+    expect(draft.nodes.reduce((sum,node)=>sum+node.data.params,0)).toBe(p.draft);
   });
   it.each([
     "overview",

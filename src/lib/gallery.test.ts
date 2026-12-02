@@ -3,6 +3,8 @@ import { galleryModels, loadGalleryModel } from "../data/gallery";
 import { buildGraph, type View } from "./graph";
 import { parameterCounts, memoryEstimates, type Scenario } from "./model";
 import { catalogLayerParams, catalogParameters, catalogState } from "./catalog";
+import { cacheReport } from "./cache";
+import { defaultMediaScenario, updateMediaScenario } from "./reference-multimodal";
 const scenario: Scenario = {
   batch: 1,
   sequence: 128,
@@ -10,9 +12,9 @@ const scenario: Scenario = {
   dtype: "bfloat16",
 };
 describe("Gallery catalog snapshot", () => {
-  it("has every one of the 135 distinct source cards", () => {
-    expect(galleryModels).toHaveLength(135);
-    expect(new Set(galleryModels.map((m) => m.id)).size).toBe(135);
+  it("has every one of the 138 distinct source cards", () => {
+    expect(galleryModels).toHaveLength(138);
+    expect(new Set(galleryModels.map((m) => m.id)).size).toBe(138);
   });
   it.each(galleryModels)(
     "$id loads and builds all language-backbone views",
@@ -244,4 +246,124 @@ it("uses checkpoint-specific widths, shared caches and local MLA windows", async
   expect(
     catalogState(olala, decode, olala.catalog!.profiles[4])[0].shape,
   ).toEqual([1, 12, 2048, 128]);
+});
+
+describe("December 2 gallery additions", () => {
+  // Independently counted from the pinned safetensors headers. For Ergo, unpack
+  // the MXFP4 pairs, excluding quantization scales and the router correction buffer.
+  it.each([
+    [
+      "amazon-ergo-1-1t-a55b",
+      1_105_550_917_632,
+      0,
+      687_915_264,
+      1,
+      17_469_333_760,
+    ],
+    ["olmicro-2-7b", 2_688_613_632, 0, 81_877_280, 4, 69_212_416],
+    ["dr-tulu2-4b", 4_205_751_296, 0, 112_923_840, 3, 107_484_672],
+  ] as const)(
+    "%s agrees with the language-backbone weight shapes",
+    async (id, total, i, first, j, second) => {
+      const m = await loadCard(id),
+        counts = catalogParameters(m);
+      expect(counts.total).toBe(total);
+      expect([counts.perLayer[i].total, counts.perLayer[j].total]).toEqual([
+        first,
+        second,
+      ]);
+    },
+  );
+  it("switches Ergo's windows, positions and experts at the declared layers", async () => {
+    const m = await loadCard("amazon-ergo-1-1t-a55b"),
+      a = m.catalog!,
+      layers = a.profiles;
+    expect(layers.filter((p) => p.window === 512 && !p.nope)).toHaveLength(48);
+    expect(layers.filter((p) => p.window === null && p.nope)).toHaveLength(16);
+    expect(layers[0]).toMatchObject({ moe: false, intermediate: 32768 });
+    expect(layers[1]).toMatchObject({
+      moe: true,
+      experts: 256,
+      topK: 8,
+      sharedWidth: 8192,
+      expertHidden: 8192,
+    });
+    const experts = buildGraph(m, scenario, "mlp", 1).nodes;
+    expect(experts.find((n) => n.id === "experts")!.data.formula).toContain(
+      "RMSNorm",
+    );
+    expect(experts.reduce((sum, n) => sum + n.data.params, 0)).toBe(
+      catalogLayerParams(m, layers[1]).mlp,
+    );
+    const gate = buildGraph(m, scenario, "layer", 1).nodes.find(
+      (n) => n.id === "attn-add",
+    )!.data;
+    expect(gate.residualMix).toBe(true);
+    expect(gate.params).toBe(8192);
+    for (const [past, expected] of [
+      [0, 256],
+      [511, 64],
+      [8191, 64],
+    ]) {
+      expect(
+        cacheReport(m, { ...scenario, sequence: 1, past }).nextKvBytes,
+      ).toBe(expected * 1024);
+    }
+  });
+  it("retains Olmicro's position-free peri-norm blocks and separate delta convolution history", async () => {
+    const m = await loadCard("olmicro-2-7b"),
+      a = m.catalog!;
+    expect(a.profiles.every((p) => p.nope && p.gated)).toBe(true);
+    expect(a.profiles.filter((p) => p.kind === "delta")).toHaveLength(24);
+    expect(a.profiles[4].kind).toBe("attention");
+    expect(a.norm).toBe("sandwich");
+    expect(a.embeddingScale).toBe(Math.sqrt(1536));
+    expect(
+      buildGraph(m, scenario, "overview", 0).nodes.find(
+        (n) => n.id === "embed-norm",
+      )!.data.params,
+    ).toBe(1536);
+    expect(
+      buildGraph(m, scenario, "attention", 0).nodes.find(
+        (n) => n.id === "state-update",
+      )!.data.formula,
+    ).toContain("2 · sigmoid");
+    expect(
+      catalogState(m, scenario, a.profiles[0]).map((t) => t.shape),
+    ).toEqual([
+      [1, 16, 128, 256],
+      [1, 8192, 3],
+    ]);
+    expect(cacheReport(m, scenario).nextKvBytes).toBe(24 * 1024);
+  });
+  it("keeps DR-Tulu2's RoPE fraction, recurrent states and optional visual encoder distinct", async () => {
+    const m = await loadCard("dr-tulu2-4b"),
+      a = m.catalog!;
+    expect(a.profiles.map((p) => p.kind)).toEqual(
+      Array(8).fill(["delta", "delta", "delta", "attention"]).flat(),
+    );
+    expect(
+      buildGraph(m, scenario, "attention", 3).nodes.find(
+        (n) => n.id === "q-proj",
+      )!.data.details,
+    ).toContainEqual(["每头旋转通道 / 全部通道", "64 / 256"]);
+    expect(cacheReport(m, scenario)).toMatchObject({
+      nextKvBytes: 32 * 1024,
+      cacheDisabledByDefault: true,
+    });
+    const media = { ...defaultMediaScenario, input: "video" as const };
+    const s = updateMediaScenario(m, scenario, { media });
+    const vision = buildGraph(m, s, "vision", 0).nodes;
+    expect(vision.reduce((sum, n) => sum + n.data.params, 0)).toBe(333_514_240);
+    expect(vision.at(-1)!.data.outputs[0].shape).toEqual([1, 32, 2560]);
+    const optional = (scene: Scenario) =>
+      buildGraph(m, scene, "overview", 0).edges.find(
+        (e) => e.source === "vision" && e.target === "media-fusion",
+      )!.data;
+    expect(optional(s)).toMatchObject({ optional: true, active: true });
+    expect(optional({ ...s, sequence: 1, past: s.sequence })).toMatchObject({
+      optional: true,
+      active: false,
+    });
+  });
 });

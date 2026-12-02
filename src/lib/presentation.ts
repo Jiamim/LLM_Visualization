@@ -21,6 +21,8 @@ export interface Stage {
   nodes: string[];
 }
 export const stages: Record<View, Stage[]> = {
+  "image-generation": [],
+  speech: [],
   architecture: [],
   overview: [],
   auxiliary: [],
@@ -146,6 +148,7 @@ export const dimensionNames: Record<string, string> = {
   E: "路由专家总数",
   Kmoe: "每 token 激活的路由专家数",
   Npatch: "单图 patch 数",
+  Dpatch: "一个时空 patch 展平后的通道数",
   Nimg: "单图下采样后视觉 token 数",
   Hv: "视觉隐藏维度",
   "3p²": "RGB patch 展平宽度",
@@ -186,6 +189,8 @@ export function modelStages(
     nodes,
   });
   const all: Record<View, Stage[]> = {
+    "image-generation": [],
+    speech: [],
     architecture: [],
     auxiliary: [],
     ple: [],
@@ -284,6 +289,8 @@ function gemmaStages(
     nodes,
   });
   const mapping: Record<View, Stage[]> = {
+    "image-generation": [],
+    speech: [],
     architecture: [],
     auxiliary: [],
     overview: [
@@ -401,8 +408,11 @@ function catalogStages(
   });
   if (view === "overview")
     return [
-      stage("输入与主干", "decoder", ["embedding", "decoder", "auxiliary"]),
-      stage("输出", "lm-head", ["final-norm", "lm-head"]),
+      ...(model.mediaProfile?.inputs.length || model.catalog!.mediaKeys.length ? [stage("多模态输入", "vision", [
+        "vision","audio","external-vision","external-audio",model.mediaProfile && !model.mediaProfile.crossAttention ? "media-fusion" : "decoder",
+      ])] : []),
+      stage("输入与主干", "decoder", ["embedding", "embed-norm", "decoder", "auxiliary"]),
+      stage("输出", "lm-head", ["hc-collapse","final-norm", "lm-head","generate-image","generate-audio","scope"]),
     ];
   if (view === "decoder")
     return Array.from({ length: Math.ceil(model.layers / 4) }, (_, i) =>
@@ -415,6 +425,13 @@ function catalogStages(
         ),
       ),
     );
+  if (view==="layer" && model.catalog!.hc>1)
+    return [
+      stage("注意力 · 读取门","special-pre",["special-pre","input-norm","mixer"]),
+      stage("注意力 · 写回","attn-add",["mixer","post-attn","attn-add"]),
+      stage("前馈 · 读取门","ffn-pre",["ffn-pre","ffn-norm","ffn"]),
+      stage("前馈 · 写回","output",["ffn","post-ffn","output"]),
+    ];
   if (view === "layer")
     return [
       stage("混合算子", "mixer", [

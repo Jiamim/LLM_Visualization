@@ -943,5 +943,26 @@
     "sha256": "08249cf71a363ba9855b5f7c2494e79012f04189cb110692c2e83d82d84c41b1",
     "source": "https://huggingface.co/ai-sage/GigaChat4-708B-A41B/blob/57f5a39960c14d83c65a5d914aefe250a290bd20/config.json",
     "derived_or_compacted": false
+  },
+  {
+    "id": "olmicro-2-7b",
+    "file": "olmicro-2-7b.json",
+    "sha256": "5945b9c4e4ce239790f21ca05e4479ad1407caf9383274c501fa1a40ced47d67",
+    "source": "https://huggingface.co/allenai/olmicro-2.7b-base/blob/7a7826f1f95306b8e8f11da69a4ae6905dceab89/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "amazon-ergo-1-1t-a55b",
+    "file": "amazon-ergo-1-1t-a55b.json",
+    "sha256": "898f80bc1fd903ea427308eba3c1f0a67bc30f6e58cf31455ccbdf76ec9538f5",
+    "source": "https://huggingface.co/Amazon-FMR/Ergo/blob/5700ec7df58ec686f71aff5705e640c03aa530f9/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "dr-tulu2-4b",
+    "file": "dr-tulu2-4b.json",
+    "sha256": "7548f759a63a7e3862396c600cbefc5f962715a93ca75d631347f358d316b38e",
+    "source": "https://huggingface.co/allenai/DR-Tulu2-4B/blob/bde87918a2252548660c1ed7cdb46bc87fc341d9/config.json",
+    "derived_or_compacted": false
   }
 ]

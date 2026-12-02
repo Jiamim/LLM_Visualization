@@ -5,7 +5,10 @@ import {
   type GalleryEntry,
 } from "./gallery";
 import { presets } from "./presets";
-import { normalizeConfig, type ModelConfig } from "../lib/model";
+import { normalizeConfig, type ModelConfig, type RawConfig } from "../lib/model";
+import { omniModels } from "./omni-models";
+import { galleryMedia, multimodalModels } from "./multimodal-models";
+import { referenceModel, categoryNames, modalityNames, type MediaProfile } from "../lib/reference-multimodal";
 
 import type { ModelSelection } from "./model-library-info";
 export {
@@ -22,6 +25,10 @@ export interface ModelVariant {
   sourceNote?: string;
   presetId?: string;
   galleryEntry?: GalleryEntry;
+  loadConfig?: () => Promise<RawConfig>;
+  revision?: string;
+  backboneFields?: RawConfig;
+  auxiliarySources?: string[];
   context: string;
 }
 export interface LibraryEntry {
@@ -30,6 +37,12 @@ export interface LibraryEntry {
   company: string;
   releaseDate: string;
   factSheetUrl: string;
+  sourceKind: "gallery" | "official";
+  dateKind?: string;
+  dateSource?: string;
+  license?: string;
+  media?: Pick<MediaProfile,"inputs"|"outputs"|"jointAV"|"category">;
+  mediaProfile?: MediaProfile;
   technicalSummary: string;
   techniques: { name: string; url: string }[];
   attention: string;
@@ -49,6 +62,8 @@ function createLibrary(): LibraryEntry[] {
     company: entry.company,
     releaseDate: entry.releaseDate,
     factSheetUrl: entry.factSheetUrl,
+    sourceKind: "gallery",
+    media: galleryMedia[entry.id],
     technicalSummary: entry.technicalSummary,
     techniques: entry.techniques.map((name) => ({
       name,
@@ -101,7 +116,7 @@ function createLibrary(): LibraryEntry[] {
     }
     throw new Error(`Missing gallery identity for ${preset.id}`);
   }
-  return entries;
+  return [...entries, ...omniModels, ...multimodalModels];
 }
 
 export const modelLibrary = createLibrary();
@@ -131,6 +146,14 @@ export async function loadLibraryModel(
   const entry = modelLibrary.find((e) => e.id === selection.entryId),
     variant = entry?.variants.find((v) => v.id === selection.variantId);
   if (!entry || !variant) throw new Error("此模型或配置版本不存在。");
+  if (variant.loadConfig) {
+    const raw = await variant.loadConfig();
+    const model = entry.mediaProfile ? referenceModel(raw,entry.mediaProfile,variant.backboneFields) : normalizeConfig(raw);
+    model.officialSource = { url: entry.factSheetUrl, configUrl: variant.configUrl, revision: variant.revision!,
+      ...(variant.sourceNote ? {note:variant.sourceNote} : {}), ...(variant.auxiliarySources?.length ? {references:variant.auxiliarySources} : {}) };
+    if (variant.sourceNote) model.warnings.unshift(variant.sourceNote);
+    return { model, name: entry.name, source: variant.repo };
+  }
   if (variant.galleryEntry)
     return {
       model: await loadGalleryModel(variant.galleryEntry),
@@ -168,6 +191,7 @@ export function matchesLibraryQuery(
     ...entry.techniques.map((technique) => technique.name),
     entry.decoder,
     entry.modelType,
+    ...(entry.media ? [categoryNames[entry.media.category], ...entry.media.inputs.map(i=>modalityNames[i]), ...(entry.media.jointAV?["原生音视频","音视频联合"]:[])] : []),
     ...entry.aliases.filter((alias) => alias !== entry.id),
     ...entry.variants.flatMap((v) => [v.repo, v.label]),
   ].map((value) => searchTokens(value).join(" "));

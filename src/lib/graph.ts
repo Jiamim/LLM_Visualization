@@ -3,6 +3,8 @@ import { NODE_WIDTH, NODE_HEIGHT } from "./presentation";
 import { buildDeepseekGraph } from "./deepseek-graph";
 import { buildGemmaGraph } from "./gemma-graph";
 import { buildCatalogGraph } from "./catalog-graph";
+import { buildOmniGraph } from "./omni-graph";
+import { buildGenerationGraph } from "./generation-graph";
 import { buildArchitecture } from "./architecture";
 import { emphasizeResiduals } from "./residuals";
 import { annotateGraph } from "./graph-semantics";
@@ -30,6 +32,8 @@ export type View =
   | "dspark"
   | "ple"
   | "audio"
+  | "speech"
+  | "image-generation"
   | "auxiliary";
 // Gemma's auxiliary inputs have independent graph views.
 export type Category =
@@ -67,6 +71,11 @@ export interface ModuleData extends Record<string, unknown> {
   sceneParent?: string;
   description: string;
   formula: string;
+  calculation?: {
+    steps: [operation: string, explanation: string, formula?: string][];
+    reference?: {label: string; url: string};
+    scope?: string;
+  };
   details: [string, string][];
   drill?: View;
   badge?: string;
@@ -76,7 +85,9 @@ export interface ModuleData extends Record<string, unknown> {
   onDrill?: () => void;
   layerIndex?: number;
   inactive?: boolean;
+  inactiveReason?: string;
   residual?: boolean;
+  residualMix?: boolean;
   repeat?: number;
   worldPosition?: [number, number, number];
   frame?: {
@@ -145,6 +156,14 @@ function buildBaseGraph(
   layerIndex: number,
   symbolic: boolean,
 ): ModelGraph {
+  if (m.omni && (view === "overview" || view === "vision" || view === "audio" || view === "speech")) {
+    return buildOmniGraph(m, s, view, symbolic);
+  }
+  if (m.mediaProfile && (view === "speech" || view === "image-generation")) {
+    if (view === "speech" && m.mediaProfile.family === "q25omni")
+      return buildCatalogGraph(m, s, view, layerIndex, symbolic);
+    return buildGenerationGraph(m, s, view, symbolic);
+  }
   if (m.catalog) return buildCatalogGraph(m, s, view, layerIndex, symbolic);
   if (m.gemma) return buildGemmaGraph(m, s, view, layerIndex, symbolic);
   if (m.deepseek) return buildDeepseekGraph(m, s, view, layerIndex, symbolic);

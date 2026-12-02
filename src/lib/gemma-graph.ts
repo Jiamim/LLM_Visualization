@@ -1,3 +1,4 @@
+import { optionalEdge } from "./optional-edges";
 import { MarkerType, type Edge } from "@xyflow/react";
 import type { ModelConfig, Scenario, Tensor } from "./model";
 import { formatBytes, shapeText, validateScenario } from "./model";
@@ -63,6 +64,7 @@ export function buildGemmaGraph(
         inputs: [hidden],
         outputs: [hidden],
         params: 0,
+        parameterStatus: data.params === undefined ? "unknown" : "known",
         description: "",
         formula: "",
         details: [],
@@ -129,7 +131,7 @@ export function buildGemmaGraph(
       subtitle: "Tensor boundary",
       inputs: [],
       outputs: [tensor],
-      description: "当前图的输入边界。",
+      description: `从上游读取 ${tensor.name}，作为本视图后续计算的输入。`,
     });
   const norm = (
     id: string,
@@ -271,30 +273,11 @@ export function buildGemmaGraph(
         "特征替换预留的软 token 位置；S 已包含图像/音频及起止标记，不额外增加序列长度。Decode 不重复执行媒体编码器。",
     });
     edge("embedding", "merge");
-    if (g.vision)
-      edge(
-        "vision",
-        "merge",
-        t("image_features", gemmaVisionShapes(m, s).projected, [
-          "B",
-          "Nimg",
-          "H",
-        ]),
-        "shared",
-        "image soft-token slots",
-      );
-    if (g.audio)
-      edge(
-        "audio",
-        "merge",
-        t("audio_features", gemmaAudioShapes(m, s).softTokens, [
-          "B",
-          "Ta",
-          "H",
-        ]),
-        "shared",
-        "audio soft-token slots",
-      );
+    for (const id of ["vision", "audio"] as const) {
+      const branch = nodes.find(node => node.id === id);
+      if (branch) edges.push(optionalEdge(id, "merge", id === "vision" ? "image soft-token slots" : "audio soft-token slots",
+        !branch.data.inactive, branch.data.outputs[0]));
+    }
     add("ple", 440, 440, {
       title: "Per-Layer Embeddings",
       subtitle: `${m.layers} × ${g.pleDim} packed channels`,
@@ -571,6 +554,7 @@ export function buildGemmaGraph(
     edge(l.shared ? "shared-kv" : "kv-cache", "scores", key);
     add("softmax-values", 0, 880, {
       title: "Softmax × Value",
+      description: "对可见键归一化注意力分数，按概率加权求和 V，再合并查询头。",
       subtitle: "Normalize over visible key axis",
       category: "operation",
       inputs: [
@@ -631,6 +615,7 @@ export function buildGemmaGraph(
     }
     add("activation", 0, 440, {
       title: "GELU Tanh Approximation",
+      description: "对门控投影逐元素应用 GELU 的 tanh 近似，保留中间张量形状。",
       subtitle: "gelu_pytorch_tanh",
       category: "operation",
       inputs: [intermediate],
@@ -640,6 +625,8 @@ export function buildGemmaGraph(
     edge("gate-proj", "activation", intermediate);
     add("multiply", 210, 660, {
       title: "Gate × Up",
+      formula: "intermediate = activated_gate ⊙ up",
+      description: "将激活后的 gate 与 up 分支逐元素相乘，生成降维投影的输入。",
       subtitle: "Element-wise product",
       category: "operation",
       inputs: [intermediate, { ...intermediate, name: "up" }],
@@ -649,6 +636,7 @@ export function buildGemmaGraph(
     edge("up-proj", "multiply", intermediate);
     add("down-proj", 210, 880, {
       title: "Down Projection",
+      description: "将门控后的中间表示投影回当前层的隐藏宽度。",
       subtitle: `${l.intermediate} → ${m.hidden}`,
       category: "mlp",
       inputs: [intermediate],
@@ -684,6 +672,7 @@ export function buildGemmaGraph(
     edge("ple-context", "ple-project");
     add("ple-combine", 210, 440, {
       title: "Combine PLE Components",
+      description: "将按 token 查表的 PLE 与上下文投影相加，并以 1 / √2 缩放。",
       subtitle: "Identity + context, scaled by 1/√2",
       category: "operation",
       inputs: [ple, { ...ple, name: "context_ple" }],
@@ -694,6 +683,7 @@ export function buildGemmaGraph(
     edge("ple-project", "ple-combine", ple);
     add("ple-slice", 210, 660, {
       title: `Slice Layer ${index}`,
+      description: "从打包的 PLE 张量中，沿层轴取出当前层的表示。",
       subtitle: "Select third tensor axis",
       category: "operation",
       inputs: [ple],
@@ -714,6 +704,8 @@ export function buildGemmaGraph(
     edge("ple-current", "ple-gate");
     add("ple-multiply", 210, 1100, {
       title: "Gate × Layer PLE",
+      formula: "gated_ple = activated_gate ⊙ layer_ple",
+      description: "用当前层生成的门控向量逐元素调制该层专属的 PLE 切片。",
       subtitle: "Per-token multiplicative conditioning",
       category: "operation",
       inputs: [pleSlice, t("activated_gate", sh.pleSlice, ["B", "S", "Dple"])],

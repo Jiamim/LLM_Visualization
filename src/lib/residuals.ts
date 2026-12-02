@@ -13,9 +13,10 @@ export function emphasizeResiduals(graph: ModelGraph): ModelGraph {
     graph.edges.filter((e) => e.data?.residual).map((e) => e.target),
   );
   return {
+    ...graph,
     nodes: graph.nodes.map((node) => {
       if (!residualTargets.has(node.id)) return node;
-      const special = /mHC|Special/.test(node.data.title);
+      const special = node.data.residualMix === true || /mHC|Special/.test(node.data.title);
       const edges = incoming.get(node.id) ?? [];
       const inputs = edges
         .map((edge) => ({
@@ -36,10 +37,10 @@ export function emphasizeResiduals(graph: ModelGraph): ModelGraph {
               ? "按当前架构的门控与混合规则合并残差流，不能简化为普通逐元素相加。"
               : "将子层输出与跳过子层的原输入相加；保留隐藏维度，不引入额外权重。"),
           formula:
-            node.data.formula ||
+            node.data.formula || (node.data.calculation ? "" :
             (special
               ? "architecture-specific residual merge"
-              : "output = branch_output + residual"),
+              : "output = branch_output + residual")),
           details: [
             ...node.data.details,
             ["残差类型", special ? "门控 / 混合残差" : "逐元素加法"],

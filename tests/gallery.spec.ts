@@ -1,7 +1,7 @@
-import { galleryCount, selectModel } from "./model-selection";
+import { libraryCount, selectModel } from "./model-selection";
 import { expect, test, type Page } from "@playwright/test";
 async function openLibrary(page: Page) {
-  await page.getByRole("button", { name: `模型库 ${galleryCount}` }).click();
+  await page.getByRole("button", { name: `模型库 ${libraryCount}` }).click();
   await expect(page.getByRole("dialog", { name: /全部模型/ })).toBeVisible();
 }
 async function load(page: Page, name: string) {
@@ -31,17 +31,17 @@ test("orders every card by its release date and keeps its technical sources avai
       .evaluateAll((nodes) =>
         nodes.map((node) => node.getAttribute("datetime")),
       );
-  await expect(cards).toHaveCount(galleryCount);
+  await expect(cards).toHaveCount(libraryCount);
   const newest = await dates();
-  expect(newest).toHaveLength(galleryCount);
+  expect(newest).toHaveLength(libraryCount);
   expect(newest).toEqual([...newest].sort().reverse());
   await expect(cards.first()).toHaveAttribute(
     "data-gallery-id",
-    "gigachat-4-708b-a41b",
+    "amazon-ergo-1-1t-a55b",
   );
   await expect(
-    cards.first().getByRole("link", { name: "DSA", exact: true }),
-  ).toHaveAttribute("href", /deepseek-sparse-attention\/$/);
+    cards.first().getByRole("link", { name: "NoPE", exact: true }),
+  ).toHaveAttribute("href", /nope\/$/);
   await page.getByLabel("按发布日期排序").selectOption("oldest");
   expect(await dates()).toEqual([...newest].sort());
   await expect(cards.first()).toHaveAttribute(
@@ -82,7 +82,7 @@ test("shows all deduplicated models, filters by organization and mechanism, then
   page,
 }) => {
   await openLibrary(page);
-  await expect(page.locator(".gallery-card")).toHaveCount(galleryCount);
+  await expect(page.locator(".gallery-card")).toHaveCount(libraryCount);
   await page.getByLabel("搜索模型库").fill("Qwen3 Next");
   await expect(page.locator(".gallery-card")).toHaveCount(1);
   await expect(page.locator(".gallery-card")).toContainText("DeltaNet");
@@ -99,10 +99,10 @@ test("shows all deduplicated models, filters by organization and mechanism, then
   await page.getByLabel("筛选结构").selectOption("hybrid");
   await expect(page.locator(".gallery-card").first()).toBeVisible();
   expect(await page.locator(".gallery-card").count()).toBeLessThan(
-    galleryCount,
+    libraryCount,
   );
   await page.getByLabel("筛选结构").selectOption("all");
-  await expect(page.locator(".gallery-card")).toHaveCount(galleryCount);
+  await expect(page.locator(".gallery-card")).toHaveCount(libraryCount);
 });
 
 test("loads GPT-2 and MoE models, preserving source identity in exported graph", async ({
@@ -189,4 +189,33 @@ test("library is usable on mobile and closes safely during model selection", asy
       () => document.documentElement.scrollWidth > innerWidth,
     ),
   ).toBe(false);
+});
+
+test("loads the December models with their real mixer, expert and vision branches", async ({
+  page,
+}) => {
+  await load(page, "Amazon Ergo");
+  await page.getByLabel("选择 Transformer 层").selectOption("1");
+  await page.locator(".tree-item").filter({ hasText: "前馈 / 专家" }).click();
+  await expect(page.locator('[data-id="router"]')).toContainText("256 experts");
+  await expect(page.locator('[data-id="shared-expert"]')).toBeAttached();
+
+  await load(page, "Olmicro");
+  await expect(page.locator('[data-id="embed-norm"]')).toContainText(
+    "Embedding RMSNorm",
+  );
+  await page.locator(".tree-item").filter({ hasText: "混合算子" }).click();
+  await expect(page.locator('[data-id="state-update"]')).toContainText("DELTA");
+  await page.getByLabel("选择 Transformer 层").selectOption("4");
+  await expect(page.locator('[data-id="attention-core"]')).toBeAttached();
+
+  await load(page, "DR-Tulu2");
+  await page
+    .getByRole("combobox", { name: "多模态输入" })
+    .selectOption("video");
+  await expect(page.getByTestId("media-positions")).toContainText("32");
+  await page.getByRole("button", { name: "视觉编码器", exact: true }).click();
+  await expect(page.locator('[data-id="vision-merge"]')).toContainText(
+    "32 × 2560",
+  );
 });

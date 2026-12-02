@@ -7,6 +7,7 @@ import {
   loadLibraryModel,
   matchesLibraryQuery,
 } from "../data/model-library";
+import multimodalManifest from "../data/multimodal-manifest.json";
 import { galleryModels } from "../data/gallery";
 import { presets } from "../data/presets";
 import { defaultPreset } from "../data/presets";
@@ -21,14 +22,14 @@ describe("unified model library", () => {
     expect(loaded.source).toBe(defaultPreset.repo);
     expect(loaded.model.deepseek).toBeDefined();
   });
-  it("keeps exactly the gallery entries without supplemental models", () => {
-    expect(modelLibraryCount).toBe(galleryModels.length);
+  it("keeps gallery and official cards distinct in the unified library", () => {
+    expect(modelLibraryCount).toBe(galleryModels.length + 2 + multimodalManifest.length);
     expect(modelLibrary.length).toBe(modelLibraryCount);
     expect(galleryModelCount).toBe(galleryModels.length);
     expect(new Set(modelLibrary.map((e) => e.id)).size).toBe(
       modelLibrary.length,
     );
-    expect(modelLibrary.map((e) => e.id)).toEqual(
+    expect(modelLibrary.filter(e=>e.sourceKind === "gallery").map((e) => e.id)).toEqual(
       galleryModels.map((e) => e.id),
     );
     for (const e of galleryModels)
@@ -40,9 +41,9 @@ describe("unified model library", () => {
       expect(new Date(entry.releaseDate).toISOString().slice(0, 10)).toBe(
         entry.releaseDate,
       );
-      expect(new URL(entry.factSheetUrl).pathname).toBe(
-        `/llm-architecture-gallery/models/${entry.id}/`,
-      );
+      if (entry.sourceKind === "gallery")
+        expect(new URL(entry.factSheetUrl).pathname).toBe(`/llm-architecture-gallery/models/${entry.id}/`);
+      else expect(new URL(entry.factSheetUrl).hostname).toBe("huggingface.co");
       expect(entry.technicalSummary.trim()).not.toBe("");
       expect(entry.techniques.length).toBeGreaterThan(0);
       for (const term of entry.techniques) {
@@ -114,7 +115,7 @@ describe("unified model library", () => {
     ["GPT-OSS (20B)", ["gpt-oss-20b"]],
     ["Qwen3 Next", ["qwen3-next-80b-a3b"]],
     ["Gemma4 E2B", ["gemma-4-e2b"]],
-    ["Mistral-7B", []],
+    ["Mistral-7B", ["llava-hf-llava-v1-6-mistral-7b-hf"]],
     ["Qwen2.5 GQA", []],
   ])("finds precise model numbers for %s", (query, ids) => {
     expect(

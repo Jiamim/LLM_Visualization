@@ -1,4 +1,5 @@
 import type { ModelConfig, RawConfig, Scenario, Tensor } from "./model";
+import { qwen35MediaProfile } from "./qwen-vision";
 
 export type Mixer =
   | "attention"
@@ -16,6 +17,7 @@ export type Mixer =
   | "ffn"
   | "cca"
   | "gdla"
+  | "cross"
   | "custom";
 export interface CatalogLayer {
   index: number;
@@ -82,7 +84,12 @@ export interface CatalogConfig {
 }
 const rec = (v: unknown): v is RawConfig =>
   v !== null && typeof v === "object" && !Array.isArray(v);
+export function externalMediaKeys(catalog: CatalogConfig, modality: "vision" | "audio") {
+  return catalog.mediaKeys.filter(k => modality === "vision" ? /vision|visual|video/.test(k) : k.includes("audio"));
+}
 export const CATALOG_TYPES = new Set([
+  "ergo",
+  "olmicro",
   "alice_ai",
   "beam",
   "domynedge",
@@ -291,6 +298,19 @@ export function catalogText(raw: RawConfig): {
         Number(c.shared_expert_intermediate_size) *
         Number(c.num_shared_experts),
     };
+  if (type === "ergo") {
+    c = {
+      ...c,
+      sliding_window: c.local_attention_window ?? c.sliding_window,
+      global_attn_every_n_layers: c.global_attention_every_n_layers ?? 4,
+      first_k_dense_replace: c.num_dense_blocks ?? 1,
+      dense_intermediate_size: c.first_dense_intermediate_size ?? c.dense_intermediate_size,
+      // Zero denotes full-width routed experts in the released config.
+      moe_latent_size: c.moe_latent_size === 0 ? c.hidden_size : c.moe_latent_size,
+      hidden_act: "relu2",
+      scoring_func: "sigmoid",
+    };
+  }
   return { text: c, type };
 }
 export function normalizeCatalog(raw: RawConfig): ModelConfig {
@@ -736,7 +756,8 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
         arr("no_rope_layer_indices").includes(i) ||
         arr("position_layers")[i] === "nope" ||
         (type === "mistral_large4_text" && arr("no_rope_layers")[i] === 0) ||
-        (["beam", "grug_moe"].includes(type) && !sliding) ||
+        (["beam", "grug_moe", "ergo"].includes(type) && !sliding) ||
+        type === "olmicro" ||
         type === "olala" ||
         (["cohere2", "cohere2_moe"].includes(type) && !sliding) ||
         ropeArray[i] === 0 ||
@@ -755,7 +776,7 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
         "attention_output_gate",
         "gated_attention",
         "use_gated_attn",
-      ) ||
+      ) || (type === "olmicro" && flag("use_attention_gate")) ||
       [
         "beam",
         "grug_moe",
@@ -891,7 +912,9 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
   const qkNorm =
     type === "olmo2" || type === "olmo3" || type === "minimax_m2"
       ? "projection"
+      : type === "olmicro" && c.use_head_qk_norm === false ? "projection"
       : flag("use_qk_norm", "qk_norm", "qk_layernorm") ||
+          type === "ergo" || type === "olmicro" || type === "qwen3_5_text" ||
           ["beam", "lfm3", "flint"].includes(type) ||
           [
             "qwen3_moe",
@@ -916,7 +939,7 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
       : type.startsWith("cohere2")
         ? "parallel"
         : type.startsWith("gemma") ||
-            ["muse_glimmer_text", "beam", "domynedge", "gigachat4"].includes(
+            ["muse_glimmer_text", "beam", "domynedge", "gigachat4", "ergo", "olmicro"].includes(
               type,
             ) ||
             flag("use_sandwich_norm")
@@ -938,6 +961,7 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
     norm === "special" ||
     !!raw._atlas_provenance;
   const completeTypes = [
+    "ergo", "olmicro",
     "gpt2",
     "qwen3_moe",
     "olmo2",
@@ -959,6 +983,8 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
   const mediaKeys = Object.keys(raw).filter(
     (k) => /vision|visual|audio|video/.test(k) && rec(raw[k]),
   );
+  const mediaProfile = type === "qwen3_5_text" && rec(raw.vision_config)
+    ? qwen35MediaProfile(raw.vision_config,h) : undefined;
   const extras: string[] = [];
   if (profiles.length !== layers)
     extras.push(
@@ -1026,10 +1052,6 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
     extras.push(
       `原始 config num_layers=${baseLayers}，每块有两次 MLA、两次 dense MLP 与快捷 MoE。采用官方代码的块语义，不沿用画廊标题的层数。`,
     );
-  if (c.use_cache === false)
-    extras.push(
-      "配置默认 use_cache=false。缓存页仅展示开启推理缓存时的理论状态，不宣称此配置默认会分配。",
-    );
   if (types.length > layers)
     extras.push(
       `layer_types 的额外 ${types.length - layers} 项属于辅助层；主干只使用 num_hidden_layers=${layers} 项。`,
@@ -1064,7 +1086,7 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
         c.activation_function ??
         "silu",
     ),
-    gatedMlp: !["gpt2", "nemotron_h", "olala"].includes(type),
+    gatedMlp: !["gpt2", "nemotron_h", "olala", "ergo"].includes(type),
     attentionBias: flag("attention_bias", "use_qkv_bias") || type === "gpt2",
     mlpBias: flag("mlp_bias") || type === "gpt2" || type === "gpt_oss",
     routerBias: type === "gpt_oss",
@@ -1081,7 +1103,7 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
       !String(
         (architectures as string[] | undefined)?.[0] ?? "ForCausalLM",
       ).endsWith("Model"),
-    embeddingScale: num("embedding_multiplier", 1),
+    embeddingScale: type === "olmicro" ? num("embed_scale", Math.sqrt(h)) : num("embedding_multiplier", 1),
     mtp,
     softcap: cap,
     extras,
@@ -1137,9 +1159,11 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
     qkNorm: qkNorm !== "none",
     slidingWindow: window,
     slidingLayers: profiles.map((p) => !!p.window),
+    mediaProfile,
     catalog,
     raw,
     warnings: [
+      ...(c.use_cache === false ? ["配置默认 use_cache=false。缓存页展示开启推理缓存时的理论状态。"] : []),
       `画廊语言主干适配（${type}）：显示配置可确定的模块与逻辑张量，不执行远程模型代码。`,
       "复杂算子的图为逻辑结构；动态专家、稀疏索引、门控数值、实际激活/峰值显存不能由配置推断。",
       ...(catalog.partialParams
@@ -1152,7 +1176,7 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
             "缓存栏显示可推导的主干状态部分；未包含专用算子、辅助预测器、临时索引和内核工作区。",
           ]
         : []),
-      ...(mediaKeys.length
+      ...(mediaKeys.length && !mediaProfile
         ? [
             `此画廊视图聚焦语言主干。原始配置包含 ${mediaKeys.join(", ")}，媒体编码器内部不纳入本图。`,
           ]
@@ -1316,6 +1340,8 @@ export function catalogLayerParams(m: ModelConfig, p: CatalogLayer) {
   if (a.type === "llama4_text" && p.moe && !p.sharedWidth)
     mlp += 3 * h * p.intermediate;
   if (a.type === "qwen3_next" && p.sharedWidth) mlp += h;
+  if (a.type === "ergo" && p.moe)
+    mlp += (p.experts + 1) * h; // One output RMSNorm per routed and shared expert.
   if (p.kind === "ffn") attention = 0;
   if (a.text.hybrid_override_pattern && p.kind !== "ffn") mlp = 0;
   const norm =
@@ -1328,14 +1354,17 @@ export function catalogLayerParams(m: ModelConfig, p: CatalogLayer) {
           : 2) *
     h *
     (a.normName === "LayerNorm" && a.type === "gpt2" ? 2 : 1);
+  const residualGates = a.type === "ergo" ? 2 * h : 0;
   return {
     attention,
     mlp,
     norm,
+    residualGates,
     total:
       attention * p.repeats +
       mlp +
       norm +
+      residualGates +
       (p.repeats === 2 ? 6 * h * p.intermediate + 2 * h : 0),
   };
 }
@@ -1347,10 +1376,12 @@ export function catalogParameters(m: ModelConfig) {
       0,
     ),
     embedding = m.vocab * m.hidden,
+    embeddingNorm = a.type === "olmicro" ? m.hidden : 0,
     lmHead = a.head ? embedding : 0,
     position = a.type === "gpt2" ? (m.maxPosition ?? 0) * m.hidden : 0,
     total =
       embedding +
+      embeddingNorm +
       position +
       (a.tied ? 0 : lmHead) +
       backbone +
@@ -1369,6 +1400,7 @@ export function catalogParameters(m: ModelConfig) {
     mlp: perLayer[0].mlp,
     layer: perLayer[0].total,
     embedding,
+    embeddingNorm,
     lmHead,
     total,
     perLayer,
@@ -1560,9 +1592,10 @@ export function catalogState(
               shape: [
                 s.batch,
                 2 * r.groups * r.keyDim + r.heads * r.valueDim,
-                r.kernel,
+                a.type === "olmicro" ? r.kernel - 1 : r.kernel,
               ],
               symbols: ["B", "Cconv", "Kconv"],
+              ...(a.type === "olmicro" ? {note:"按发布的 PyTorch 路径合计 Q/K/V 三个独立短卷积缓冲，各保留 K−1 个历史位置。"} : {}),
             },
           ]
         : []),
@@ -1662,9 +1695,11 @@ export function catalogMlpParts(m: ModelConfig, p: CatalogLayer) {
   const experts =
     p.experts *
     (factor * p.expertHidden * p.expertWidth +
+      (a.type === "ergo" ? h : 0) +
       (a.mlpBias ? 2 * p.expertWidth + p.expertHidden : 0));
   const shared =
     factor * h * p.sharedWidth +
+    (a.type === "ergo" ? h : 0) +
     (a.type === "qwen3_next" && p.sharedWidth ? h : 0);
   const latent = p.expertHidden !== h ? 2 * h * p.expertHidden : 0;
   const dense =

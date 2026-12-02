@@ -1,3 +1,4 @@
+import { visibleEdgeLabel } from "../lib/optional-edges";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
@@ -119,9 +120,9 @@ function Canvas(props: TensorCanvasProps) {
     () =>
       graph.edges.map((edge) => ({
         ...edge,
-        label: showShapes ? edge.label : undefined,
+        label: visibleEdgeLabel(edge, showShapes),
         selected: edge.id === selectedEdgeId,
-        animated: !reducedMotion && playing && edge.source === activeId,
+        animated: !reducedMotion && playing && edge.source === activeId && (!edge.data?.optional || edge.data.active === true),
       })),
     [
       graph.edges,

@@ -2,6 +2,9 @@ import type { AxisRole, ModelConfig, Scenario, Tensor } from "./model";
 import type { ModelGraph, View } from "./graph";
 import { annotateTensor, featureWidth, tensorAxes } from "./tensor-semantics";
 import { gemmaLayer } from "./gemma";
+import { completeModuleDetails } from "./module-details";
+import { operatorCalculation } from "./operator-calculations";
+import { placeOptionalEdges } from "./optional-edges";
 
 /** Enrich the adapter graph once, before any layout or rendering transformation. */
 export function annotateGraph(
@@ -89,7 +92,10 @@ export function annotateGraph(
         output: model.heads * gemmaLayer(model, d.layerIndex).headDim,
       };
     }
+    completeModuleDetails(node, model, view);
+    d.calculation ??= operatorCalculation(node, model, view);
   }
+  placeOptionalEdges(graph.nodes, graph.edges);
   for (const edge of graph.edges) {
     if (edge.data?.tensor)
       edge.data.tensor = annotateTensor(edge.data.tensor as Tensor);

@@ -70,7 +70,10 @@ export default memo(function ModuleNode({
             ? "RESIDUAL · 残差"
             : categories[data.category].label}
         </span>
-        <span>{String(data.order).padStart(2, "0")}</span>
+        {data.inactive && (
+          <span className="node-inactive-reason">{data.inactiveReason ?? "示例 · 未执行"}</span>
+        )}
+        {data.order != null && <span className="node-order">{String(data.order).padStart(2, "0")}</span>}
       </div>
       <div className="node-heading">
         <span className="node-icon">

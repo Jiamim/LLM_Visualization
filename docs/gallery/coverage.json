@@ -2386,5 +2386,58 @@
     "notes": [
       "配置默认 use_cache=false。缓存页仅展示开启推理缓存时的理论状态，不宣称此配置默认会分配。"
     ]
+  },
+  {
+    "id": "olmicro-2-7b",
+    "name": "Olmicro (2.7B)",
+    "repo": "allenai/olmicro-2.7b-base",
+    "configUrl": "https://huggingface.co/allenai/olmicro-2.7b-base/blob/7a7826f1f95306b8e8f11da69a4ae6905dceab89/config.json",
+    "sourceNote": null,
+    "kind": "olmicro",
+    "scope": "language-backbone",
+    "parametersVerified": true,
+    "partialParameters": false,
+    "partialCache": false,
+    "blocks": 30,
+    "mix": {
+      "delta": 24,
+      "attention": 6
+    },
+    "notes": []
+  },
+  {
+    "id": "amazon-ergo-1-1t-a55b",
+    "name": "Amazon Ergo (1.1T-A55B)",
+    "repo": "Amazon-FMR/Ergo",
+    "configUrl": "https://huggingface.co/Amazon-FMR/Ergo/blob/5700ec7df58ec686f71aff5705e640c03aa530f9/config.json",
+    "sourceNote": null,
+    "kind": "ergo",
+    "scope": "language-backbone",
+    "parametersVerified": true,
+    "partialParameters": false,
+    "partialCache": false,
+    "blocks": 64,
+    "mix": {
+      "attention": 64
+    },
+    "notes": []
+  },
+  {
+    "id": "dr-tulu2-4b",
+    "name": "DR-Tulu2 (4B)",
+    "repo": "allenai/DR-Tulu2-4B",
+    "configUrl": "https://huggingface.co/allenai/DR-Tulu2-4B/blob/bde87918a2252548660c1ed7cdb46bc87fc341d9/config.json",
+    "sourceNote": "配置保留视觉分支。MTP 字段为 1，发布权重索引未列出 MTP 参数；语言主干和视觉编码器分别统计。",
+    "kind": "qwen3_5_text",
+    "scope": "language-backbone",
+    "parametersVerified": true,
+    "partialParameters": true,
+    "partialCache": true,
+    "blocks": 32,
+    "mix": {
+      "delta": 24,
+      "attention": 8
+    },
+    "notes": []
   }
 ]

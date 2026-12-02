@@ -1,3 +1,5 @@
+import { visibleEdgeLabel } from "./lib/optional-edges";
+import { externalMediaKeys } from "./lib/catalog";
 import {
   lazy,
   Suspense,
@@ -62,6 +64,10 @@ import {
   type Stage,
 } from "./lib/presentation";
 import ImportDialog from "./components/ImportDialog";
+import OmniInputs from "./components/OmniInputs";
+import MediaInputs from "./components/MediaInputs";
+import { updateMediaScenario } from "./lib/reference-multimodal";
+import { defaultOmniMedia, omniMediaLayout, updateOmniScenario } from "./lib/omni";
 const GalleryDialog = lazy(() => import("./components/GalleryDialog"));
 const InferenceDemo = lazy(() => import("./components/InferenceDemo"));
 const CacheDialog = lazy(() => import("./components/CacheDialog"));
@@ -116,6 +122,8 @@ const defaultViewTitles: Record<View, string> = {
   auxiliary: "架构补充",
   ple: "Per-Layer Embeddings",
   audio: "音频编码器",
+  speech: "语音输出 · Talker",
+  "image-generation": "图像生成",
   encoder: "Causal Encoder",
   decoder: "CED Decoder",
   cache: "共享缓存",
@@ -293,6 +301,9 @@ export default function App() {
         .filter((stage) => stage.nodes.length > 0),
     [model, view, graph],
   );
+  const minStageZoom = view === "architecture" ? 0.35
+    : graph.sections?.length || (view === "overview" && (model.mediaProfile || model.catalog?.mediaKeys.length))
+        || (view==="layer" && ((model.catalog?.hc??1)>1 || model.deepseek)) ? 0.15 : 0.65;
   const viewTitles = model.deepseek
     ? {
         ...defaultViewTitles,
@@ -307,6 +318,7 @@ export default function App() {
           attention: "混合算子",
           mlp: "前馈 / 专家",
           cache: "状态与缓存",
+          speech: model.mediaProfile?.generation?.audio ? "音频生成" : defaultViewTitles.speech,
         }
       : model.gemma
         ? {
@@ -407,13 +419,28 @@ export default function App() {
     sourceName: string,
     selection: ModelSelection | null = null,
   ) => {
+    const carryScene = model.omni && config.omni && !model.omni.inputModes && !config.omni.inputModes;
     const nextScenario: Scenario = {
       ...scenario,
       dtype: config.dtype,
-      sequence: config.deepseek && scenario.past > 0 ? 1 : scenario.sequence,
+      sequence:
+        (config.omni || config.mediaProfile) && !carryScene
+          ? Math.min(128, config.maxPosition ?? 128)
+          : config.deepseek && scenario.past > 0
+            ? 1
+            : scenario.sequence,
+      past: (config.omni || config.mediaProfile) && !carryScene ? 0 : scenario.past,
+      media: undefined,
       cedExecution: "reference",
       image: undefined,
       audio: undefined,
+      omniMedia:
+        carryScene && scenario.omniMedia
+          ? {
+              ...scenario.omniMedia,
+              speechFrames: config.omni?.speech ? scenario.omniMedia.speechFrames : 0,
+            }
+          : config.omni?.inputModes ? {...defaultOmniMedia,input:"audio"} : undefined,
     };
     validateScenario(nextScenario);
     const nextGraph = buildGraph(config, nextScenario, "overview", 0);
@@ -449,8 +476,9 @@ export default function App() {
     );
   };
   const updateScenario = (update: Partial<Scenario>) => {
-    const next = { ...scenario, ...update };
     try {
+      const next = model.omni ? updateOmniScenario(model,scenario,update) :
+        model.mediaProfile ? updateMediaScenario(model,scenario,update) : { ...scenario, ...update };
       validateScenario(next);
       if (model.deepseek) validateDeepseekScenario(model, next);
       if (model.gemma) validateGemmaScenario(model, next);
@@ -478,6 +506,7 @@ export default function App() {
     }
     if (viewMode === "fit") {
       void fitView({
+        includeHiddenNodes: true,
         padding: { top: "54px", bottom: "58px", left: "30px", right: "30px" },
         duration: motion,
         minZoom: 0.15,
@@ -487,6 +516,9 @@ export default function App() {
       const stage = viewStages[stageIndex];
       if (stage && !smallScreen) {
         void fitView({
+          // Adapters supply node dimensions even before React Flow remeasures
+          // reused IDs after a model or media scenario switch.
+          includeHiddenNodes: true,
           nodes: stage.nodes
             .filter((id) => graph.nodes.some((n) => n.id === id))
             .map((id) => ({ id })),
@@ -496,7 +528,7 @@ export default function App() {
             left: "24px",
             right: "24px",
           },
-          minZoom: view === "architecture" ? 0.35 : 0.65,
+          minZoom: minStageZoom,
           maxZoom: 1,
           duration: motion,
         });
@@ -516,6 +548,7 @@ export default function App() {
     demoOpen,
     displayMode,
     viewMode,
+    minStageZoom,
     view,
     stageIndex,
     model,
@@ -590,8 +623,8 @@ export default function App() {
     () =>
       graph.edges.map((edge) => ({
         ...edge,
-        label: showShapes ? edge.label : undefined,
-        animated: !reducedMotion && playing && edge.source === activeId,
+        label: visibleEdgeLabel(edge, showShapes),
+        animated: !reducedMotion && playing && edge.source === activeId && (!edge.data?.optional || edge.data.active === true),
         selected: edge.id === selectedEdgeId,
         style: {
           ...edge.style,
@@ -600,7 +633,7 @@ export default function App() {
             ? { stroke: "#7856c6", strokeWidth: 2.5 }
             : {}),
           ...(edge.id === selectedEdgeId ||
-          (playing && edge.source === activeId)
+          (playing && edge.source === activeId && (!edge.data?.optional || edge.data.active === true))
             ? { stroke: "#7c65ce", strokeWidth: 2.5 }
             : {}),
         },
@@ -650,7 +683,8 @@ export default function App() {
   const selectEdge = (_: React.MouseEvent, edge: Edge) => {
     setPlaying(false);
     setStep(-1);
-    setSelectedId(null);
+    // Qualitative interfaces have a named data flow but no verified tensor size.
+    setSelectedId(edge.data?.tensor ? null : edge.source);
     setSelectedEdgeId(edge.id);
     setInspectorOpen(true);
   };
@@ -669,11 +703,12 @@ export default function App() {
       if (node) focusNode(node);
     } else {
       void fitView({
+        includeHiddenNodes: true,
         nodes: stage.nodes
           .filter((id) => graph.nodes.some((n) => n.id === id))
           .map((id) => ({ id })),
         padding: { top: "62px", bottom: "78px", left: "24px", right: "24px" },
-        minZoom: view === "architecture" ? 0.35 : 0.65,
+        minZoom: minStageZoom,
         maxZoom: 1,
         duration: motion,
       });
@@ -690,12 +725,13 @@ export default function App() {
     setInspectorOpen(true);
   }, []);
   const selectTensorEdge = useCallback((id: string) => {
-    setSelectedId(null);
+    const edge=graph.edges.find(e=>e.id===id);
+    setSelectedId(edge && !edge.data?.tensor ? edge.source : null);
     setSelectedEdgeId(id);
     setPlaying(false);
     setStep(-1);
     setInspectorOpen(true);
-  }, []);
+  }, [graph.edges]);
   const drillTensorNode = useCallback(
     (id: string) => {
       const node = graph.nodes.find((n) => n.id === id);
@@ -737,13 +773,23 @@ export default function App() {
         displayMode,
         layerIndex,
         gallery: model.gallery,
-        inference: model.catalog
-          ? "Language backbone structural visualization. Component estimates may be partial; specialized operations and source substitutions are recorded in model warnings."
-          : model.gemma
-            ? "Gemma 4 E-series static graph. Per-layer embeddings, typed KV sharing, DynamicCache sliding retention W-1. All S logits; optional image/audio encoder branches."
-            : model.deepseek
-              ? "DeepSeek V4.1 CED static logical graph. Unique global KV owners; local SWA; optional bounded replay approximation. Last-position float32 logits. No runtime routing simulation."
-              : "Static logical shapes; not a runtime trace. Full uncropped KV cache. All sequence logits. Inference mode.",
+        officialSource: model.officialSource,
+        mediaProfile: model.mediaProfile,
+        omni: model.omni && {
+          input: omniMediaLayout(model.omni, scenario.omniMedia ?? defaultOmniMedia),
+          phase: scenario.past ? "decode" : "prefill",
+          speechCapable: !!model.omni.speech,
+          statisticsScope: "Thinker language backbone",
+        },
+        inference: model.omni
+          ? "Qwen3-Omni static multimodal graph. Weight and KV estimates cover the Thinker language backbone."
+          : model.catalog
+            ? "Language backbone structural visualization. Component estimates may be partial; specialized operations and source substitutions are recorded in model warnings."
+            : model.gemma
+              ? "Gemma 4 E-series static graph. Per-layer embeddings, typed KV sharing, DynamicCache sliding retention W-1. All S logits; optional image/audio encoder branches."
+              : model.deepseek
+                ? "DeepSeek V4.1 CED static logical graph. Unique global KV owners; local SWA; optional bounded replay approximation. Last-position float32 logits. No runtime routing simulation."
+                : "Static logical shapes; not a runtime trace. Full uncropped KV cache. All sequence logits. Inference mode.",
         parameters: counts,
         memoryEstimates: memory,
         cache,
@@ -1040,18 +1086,30 @@ export default function App() {
               )}
               {model.catalog && (
                 <div className="ced-navigation">
-                  {(["decoder", "cache", "auxiliary"] as View[]).map(
-                    (item) => (
-                      <button
-                        key={item}
-                        className={`tree-item ${view === item ? "active" : ""}`}
-                        onClick={() => navigate(item)}
-                      >
-                        <Layers3 size={14} />
-                        <span>{viewTitles[item]}</span>
-                      </button>
-                    ),
-                  )}
+                  {(
+                    [
+                      "decoder",
+                      "cache",
+                      ...(model.omni
+                        ? [...(!model.omni.inputModes || model.omni.inputModes.some(mode=>mode==="image"||mode==="video") ? ["vision"] : []), "audio", ...(model.omni.speech ? ["speech"] : [])]
+                        : model.mediaProfile ? [
+                          ...(model.mediaProfile.inputs.some(i=>i==="image"||i==="video")?["vision"]:[]),
+                          ...(model.mediaProfile.inputs.includes("audio")?["audio"]:[]),
+                          ...(model.mediaProfile.outputs.includes("audio")?["speech"]:[]),
+                          ...(model.mediaProfile.outputs.includes("image")?["image-generation"]:[]),
+                        ] : (["vision","audio"] as const).filter(mode => externalMediaKeys(model.catalog!,mode).length)),
+                      "auxiliary",
+                    ] as View[]
+                  ).map((item) => (
+                    <button
+                      key={item}
+                      className={`tree-item ${view === item ? "active" : ""}`}
+                      onClick={() => navigate(item)}
+                    >
+                      <Layers3 size={14} />
+                      <span>{viewTitles[item]}</span>
+                    </button>
+                  ))}
                 </div>
               )}
               <div className="tree-branch">
@@ -1137,29 +1195,38 @@ export default function App() {
                 <button
                   className={scenario.past === 0 ? "active" : ""}
                   onClick={() =>
-                    updateScenario({
-                      sequence: model.gemma
-                        ? Math.max(
-                            128,
-                            (scenario.image?.count
-                              ? gemmaVisionShapes(model, scenario).tokens + 2
-                              : 0) +
-                              (scenario.audio?.enabled
-                                ? gemmaAudioShapes(model, scenario).time2 + 2
-                                : 0),
-                          )
-                        : scenario.image?.count
-                          ? Math.max(scenario.sequence, 212)
-                          : 128,
-                      past: 0,
-                    })
+                    updateScenario(
+                      model.omni || model.mediaProfile
+                        ? { past: 0 }
+                        : {
+                            sequence: model.gemma
+                              ? Math.max(
+                                  128,
+                                  (scenario.image?.count
+                                    ? gemmaVisionShapes(model, scenario).tokens + 2
+                                    : 0) +
+                                    (scenario.audio?.enabled
+                                      ? gemmaAudioShapes(model, scenario).time2 + 2
+                                      : 0),
+                                )
+                              : scenario.image?.count
+                                ? Math.max(scenario.sequence, 212)
+                                : 128,
+                            past: 0,
+                          },
+                    )
                   }
                 >
                   Prefill
                 </button>
                 <button
                   className={scenario.past > 0 ? "active" : ""}
-                  onClick={() => updateScenario({ sequence: 1, past: 128 })}
+                  onClick={() =>
+                    updateScenario({
+                      sequence: 1,
+                      past: model.omni || model.mediaProfile ? scenario.past || scenario.sequence : 128,
+                    })
+                  }
                 >
                   Decode
                 </button>
@@ -1201,6 +1268,14 @@ export default function App() {
                   <option value="float32">float32</option>
                 </select>
               </label>
+              {model.omni && (
+                <OmniInputs
+                  config={model.omni}
+                  scenario={scenario}
+                  onChange={(omniMedia) => updateScenario({ omniMedia })}
+                />
+              )}
+              {model.mediaProfile && !model.omni && <MediaInputs profile={model.mediaProfile} scenario={scenario} onChange={media=>updateScenario({media})}/>}
               {model.deepseek && (
                 <div className="ced-scenario">
                   <label className="scenario-field">
@@ -1444,7 +1519,7 @@ export default function App() {
               <div className="eyebrow">
                 <span>MODEL ARCHITECTURE</span>
                 <span className="model-type-badge">
-                  {model.catalog?.type ?? model.family}
+                  {model.mediaProfile ? String(model.raw.model_type ?? model.architecture) : model.catalog?.type ?? model.family}
                 </span>
               </div>
               <h1>{modelName}</h1>
@@ -1506,18 +1581,29 @@ export default function App() {
                 配置来源
                 <ArrowUpRight size={11} />
               </a>
-              <span>
-                {model.gallery.sourceNote ? "含来源说明" : "公开配置快照"}
-              </span>
+              <span>{model.gallery.sourceNote ? "含来源说明" : "公开配置快照"}</span>
+            </div>
+          )}
+          {model.officialSource && (
+            <div className="catalog-provenance">
+              <a href={model.officialSource.url} target="_blank" rel="noreferrer">
+                官方模型卡 <ArrowUpRight size={11} />
+              </a>
+              <a href={model.officialSource.configUrl} target="_blank" rel="noreferrer">
+                配置来源 <ArrowUpRight size={11} />
+              </a>
             </div>
           )}
           {model.catalog && (
             <div className="catalog-scope">
-              <span>语言主干结构视图</span>
+              <span>{model.omni ? "Qwen3-Omni 多模态结构" : model.mediaProfile ? "多模态接口与语言主干" : "语言主干结构视图"}</span>
               <p>
-                {model.catalog.special
-                  ? "含专用算子的接口级展示；未知内部参数/缓存不视作零。"
-                  : "参数与缓存为逻辑结构估算；未执行模型推理。"}
+                {model.omni
+                  ? "权重与 KV 小计仅含 Thinker 语言主干。"
+                  : model.mediaProfile ? "配置级估算仅含语言主干；编码器与生成器按接口展示。"
+                  : model.catalog.special
+                    ? "含专用算子的接口级展示；未知内部参数/缓存不视作零。"
+                    : "参数与缓存为逻辑结构估算；未执行模型推理。"}
               </p>
               <button onClick={() => rawDialog.current?.showModal()}>
                 范围说明
@@ -1527,11 +1613,13 @@ export default function App() {
           <div className="stats-strip">
             <div className="stat">
               <span>
-                {model.catalog
-                  ? "主干权重估算"
-                  : model.deepseek || model.gemma
-                    ? "全部逻辑参数"
-                    : "模型参数"}{" "}
+                {model.omni
+                  ? "Thinker 权重估算"
+                  : model.catalog
+                    ? "主干权重估算"
+                    : model.deepseek || model.gemma
+                      ? "全部逻辑参数"
+                      : "模型参数"}{" "}
                 <span className="stat-hint">推导</span>
               </span>
               <strong>
@@ -1778,7 +1866,15 @@ export default function App() {
                         view === "architecture"
                           ? "overview"
                           : model.catalog
-                            ? ["decoder", "cache", "auxiliary"].includes(view)
+                            ? [
+                                "decoder",
+                                "cache",
+                                "auxiliary",
+                                "vision",
+                                "audio",
+                                "speech",
+                                "image-generation",
+                              ].includes(view)
                               ? "overview"
                               : view === "layer"
                                 ? "decoder"
@@ -2174,10 +2270,14 @@ export default function App() {
         >
           <Inspector
             data={inspected}
+            nodeId={activeId ?? selectedId ?? ""}
+            model={model}
+            scenario={scenario}
+            view={view}
             selectedEdge={selectedEdge}
             onDrill={(next) => navigate(next, inspected?.layerIndex)}
             onClose={() => setInspectorOpen(false)}
-            selectionKey={`${view}-${layerIndex}-${selectedEdgeId ?? activeId ?? selectedId}`}
+            selectionKey={`${source}-${view}-${layerIndex}-${selectedEdgeId ?? activeId ?? selectedId}`}
           />
         </SidePanel>
       </div>

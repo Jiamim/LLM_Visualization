@@ -27,9 +27,10 @@ export default memo(function TensorNode({
       <Handle type="target" position={Position.Right} id="right-in" />
       <div className="tensor-node-heading">
         <span>
-          {String(data.order ?? 1).padStart(2, "0")} ·{" "}
+          {data.order != null && `${String(data.order).padStart(2, "0")} · `}
           {data.residual ? "RESIDUAL · 残差" : categories[data.category].label}
         </span>
+        {data.inactive && data.inactiveReason && <span className="node-inactive-reason">{data.inactiveReason}</span>}
         {data.drill && (
           <button
             className="nodrag"
@@ -44,6 +45,9 @@ export default memo(function TensorNode({
         )}
       </div>
       <strong>{data.title}</strong>
+      {!tensor && data.description ? (
+        <p className="tensor-operation-note">{data.description}</p>
+      ) : <>
       <div
         className="tensor-matrix"
         aria-label={
@@ -140,6 +144,7 @@ export default memo(function TensorNode({
         </span>
         <code>{tensorLabel(tensor, !!data.symbolic)}</code>
       </div>
+      </>}
       {data.repeat && (
         <span
           className="node-repeat-badge"

@@ -871,7 +871,7 @@ svg {
   font-weight: 600;
   height: 26px;
 }
-.node-kicker > span:last-child {
+.node-kicker > .node-order {
   font-family: var(--mono);
   font-weight: 400;
   letter-spacing: 0;
@@ -1123,6 +1123,7 @@ svg {
 }
 .readability-hint {
   position: absolute;
+  pointer-events: none;
   left: 50%;
   bottom: 74px;
   transform: translateX(-50%);
@@ -1140,6 +1141,7 @@ svg {
   box-shadow: var(--shadow);
 }
 .readability-hint button {
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -2767,13 +2769,13 @@ dialog::backdrop {
   border-style: dashed;
   background: #fafbfd;
 }
-.module-node.is-inactive .node-kicker:after {
-  content: "示例 · 未执行";
-  font-size: 8px;
+.node-inactive-reason {
+  font-size: 9px;
+  font-weight: 400;
   letter-spacing: 0;
   color: #69758a;
-  position: absolute;
-  right: 34px;
+  margin-inline-start: auto;
+  margin-inline-end: 6px;
 }
 .focus-mode .ced-summary {
   display: none;
@@ -3416,6 +3418,12 @@ dialog::backdrop {
   align-items: center;
   gap: 1px 8px;
   margin-top: 9px;
+}
+.tensor-operation-note {
+  margin: 12px 0 0;
+  color: #526479;
+  font-size: 13px;
+  line-height: 1.65;
 }
 .matrix-row-axis {
   display: flex;
@@ -7712,3 +7720,34 @@ dialog::backdrop {
 .demo-slice-description { color: #b9c8d9; font-size: 11px; }
 .demo-route-budget { max-width: 520px; margin: 12px auto; }
 .demo-skipped-note { color: #aebcd0; font-size: 11px; line-height: 1.6; }
+
+.calculation-steps {
+  margin: 8px 0 14px;
+  padding-inline-start: 1.65em;
+  font-size: 13px;
+}
+.calculation-steps li { padding: 0 0 9px 3px; }
+.calculation-steps li::marker { color: #6950a4; font-weight: 600; }
+.calculation-steps li strong { color: #33425d; }
+.calculation-steps li p, .child-operator-body p, .calculation-scope {
+  margin: 4px 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.calculation-equation {
+  display: block;
+  padding: 6px 8px;
+  margin: 5px 0 0;
+  background: #f5f3fb;
+  color: #48366c;
+  border-radius: 4px;
+  font: 12px/1.55 ui-monospace, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.calculation-reference, .calculation-scope, .child-operator-body { font-size: 12px; }
+.calculation-reference { color: #60468f; overflow-wrap: anywhere; }
+.child-operators { margin: 16px 0; }
+.child-operators details { border-bottom: 1px solid #e4e8ef; }
+.child-operators summary { cursor: pointer; padding: 7px 0; color: #34445d; font-size: 13px; }
+.child-operator-body { padding: 0 0 9px 12px; color: #46546b; }

@@ -1,6 +1,6 @@
 # 画廊条目覆盖清单
 
-快照：2026-12-01，共 135 项。所有条目可加载；「主干结构」表示语言主干的逻辑模块与状态，不承诺整模型逐算子或媒体编码器覆盖。
+快照：2026-12-02，共 138 项。所有条目可加载；「主干结构」表示语言主干的逻辑模块与状态，不承诺整模型逐算子或媒体编码器覆盖。
 
 | 模型                                                                                                                                                                      | 实现范围 | 配置类型            | 参数核对              | 来源说明                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- | --------------------- | ------------------------------------------------------------------------------------------- |
@@ -139,3 +139,6 @@
 | [Inkling 2 Mini (26.4B)](https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/fcd43a4241eb71e9f56f5f4d4bb125438cc613d9/config.json) | 主干结构 | inkling2_loop_text | 结构估算 / 可能不完整 | 公开配置快照 |
 | [GLM-5.4 (~750B)](https://z.ai/blog/glm-5.4) | 主干结构 | glm_moe_dsa | 结构估算 / 可能不完整 | 报告派生：采用 GLM-5 的参考宽度估算，按 GLM-5.4 报告展开中间 28 层的两次执行。官方未提供该版本配置。 |
 | [GigaChat 4 (708B-A41B)](https://huggingface.co/ai-sage/GigaChat4-708B-A41B/blob/57f5a39960c14d83c65a5d914aefe250a290bd20/config.json) | 主干结构 | gigachat4 | 结构估算 / 可能不完整 | 公开配置快照 |
+| [Olmicro (2.7B)](https://huggingface.co/allenai/olmicro-2.7b-base/blob/7a7826f1f95306b8e8f11da69a4ae6905dceab89/config.json) | 主干结构 | olmicro | 发布权重形状已核对 | 公开配置快照 |
+| [Amazon Ergo (1.1T-A55B)](https://huggingface.co/Amazon-FMR/Ergo/blob/5700ec7df58ec686f71aff5705e640c03aa530f9/config.json) | 主干结构 | ergo | 发布权重形状已核对 | 公开配置快照 |
+| [DR-Tulu2 (4B)](https://huggingface.co/allenai/DR-Tulu2-4B/blob/bde87918a2252548660c1ed7cdb46bc87fc341d9/config.json) | 主干结构 | qwen3_5_text | 发布权重形状已核对 | 配置保留视觉分支。MTP 字段为 1，发布权重索引未列出 MTP 参数；语言主干和视觉编码器分别统计。 |
