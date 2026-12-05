@@ -73,12 +73,19 @@ function rowsAt(m: ModelConfig, s: Scenario): CacheRow[] {
   ): Tensor => ({ name, shape, symbols, dtype });
   if (m.deepseek) {
     const d = m.deepseek;
+    const consumersByOwner = new Map<number, number[]>();
+    for (let i = 0; i < m.layers; i++) {
+      const kvOwner = layerProfile(m, i).kvSource;
+      if (kvOwner !== null) {
+        const list = consumersByOwner.get(kvOwner);
+        if (list) list.push(i);
+        else consumersByOwner.set(kvOwner, [i]);
+      }
+    }
     for (const owner of d.kvSources) {
       const ratio = d.ratios[owner],
         entries = Math.floor(total / ratio);
-      const consumers = Array.from({ length: m.layers }, (_, i) => i).filter(
-        (i) => layerProfile(m, i).kvSource === owner,
-      );
+      const consumers = consumersByOwner.get(owner) ?? [];
       add({
         id: `global-${owner}`,
         name: "共享压缩 KV",
@@ -153,6 +160,13 @@ function rowsAt(m: ModelConfig, s: Scenario): CacheRow[] {
       note: "每层独立的 K/V 共用 latent。统计有效槽位，参考后端可预分配完整环形窗口。",
     });
   } else if (m.gemma) {
+    const consumersByOwner = new Map<number, number[]>();
+    for (let n = 0; n < m.layers; n++) {
+      const owner = gemmaLayer(m, n).owner;
+      const list = consumersByOwner.get(owner);
+      if (list) list.push(n);
+      else consumersByOwner.set(owner, [n]);
+    }
     for (let i = 0; i < m.gemma.shareStart; i++) {
       const profile = gemmaLayer(m, i),
         shape = gemmaShapes(m, s, i);
@@ -161,9 +175,7 @@ function rowsAt(m: ModelConfig, s: Scenario): CacheRow[] {
         name: profile.sliding ? "局部 K/V" : "全局 K/V",
         kind: "kv",
         layers: [i],
-        consumers: Array.from({ length: m.layers }, (_, n) => n).filter(
-          (n) => gemmaLayer(m, n).owner === i,
-        ),
+        consumers: consumersByOwner.get(i) ?? [],
         copies: 1,
         tensors: [
           t("key_cache", shape.cache, ["B", "Nkv", "R", "D"]),
@@ -177,6 +189,12 @@ function rowsAt(m: ModelConfig, s: Scenario): CacheRow[] {
     }
   } else if (m.catalog) {
     const a = m.catalog;
+    const consumersBySource = new Map<number, number[]>();
+    for (const q of a.profiles) {
+      const list = consumersBySource.get(q.source);
+      if (list) list.push(q.index);
+      else consumersBySource.set(q.source, [q.index]);
+    }
     for (const p of a.profiles) {
       if (p.source !== p.index) continue;
       const states = catalogState(m, s, p);
@@ -191,9 +209,7 @@ function rowsAt(m: ModelConfig, s: Scenario): CacheRow[] {
           name: `${p.label} · ${kind === "kv" ? "KV" : "状态"}`,
           kind,
           layers: [p.index],
-          consumers: a.profiles
-            .filter((q) => q.source === p.index)
-            .map((q) => q.index),
+          consumers: consumersBySource.get(p.index) ?? [],
           copies,
           tensors,
           formula: tensors

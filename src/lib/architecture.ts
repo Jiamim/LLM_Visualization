@@ -16,8 +16,20 @@ export interface LayerRun {
 export function layerSignature(model: ModelConfig, index: number): string {
   if (model.catalog) {
     const { index: _, weightLayer, source, ...profile } = model.catalog.profiles[index];
+    const indexerTypes = model.catalog.text.indexer_types;
+    const rotaryFactors = model.catalog.text.partial_rotary_factors;
+    const reuseSparseIndex =
+      profile.kind === "dsa" &&
+      ((Array.isArray(indexerTypes) &&
+        indexerTypes[weightLayer ?? index] === "shared") ||
+        (model.catalog.type === "glm_moe_dsa" && !!profile.pass));
     return JSON.stringify({
       ...profile,
+      ...(profile.kind === "msa2" ? {lookahead:index>=2} : {}),
+      ...(profile.kind === "dsa" ? { reuseSparseIndex } : {}),
+      ...(Array.isArray(rotaryFactors)
+        ? { rotaryFactor: rotaryFactors[weightLayer ?? index] }
+        : {}),
       visualTap: (model.omni?.vision.deepstack ?? model.mediaProfile?.deepstack)?.[index],
       // Adjacent calls can share a diagram when they use the same weight offset.
       weightOffset: weightLayer === undefined ? undefined : index - weightLayer,
@@ -40,6 +52,7 @@ export function layerSignature(model: ModelConfig, index: number): string {
     } = layerProfile(model, index);
     return JSON.stringify({
       ...profile,
+      ownsCandidatePool: index === model.deepseek.candidateSource,
       kvSource: kvSource === index ? "self" : kvSource,
       indexSource: indexSource === index ? "self" : indexSource,
     });

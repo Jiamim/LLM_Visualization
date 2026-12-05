@@ -16,6 +16,7 @@ const axisRoles: Record<string, AxisRole> = {
   Nq: "head",
   Hq: "head",
   Nstate: "head",
+  Nsignal: "head",
   Nkv: "kv-head",
   Hkv: "kv-head",
 };
@@ -23,26 +24,60 @@ const tensorRoles: Record<string, TensorRole> = {
   query: "query",
   q: "query",
   key: "key",
+  k: "key",
   current_key: "key",
+  visible_key: "key",
   value: "value",
+  v: "value",
   current_value: "value",
+  visible_value: "value",
   attention_scores: "scores",
   scores: "scores",
   attention_weights: "probabilities",
   context: "context",
+  signal_context: "context",
   key_cache: "state",
   value_cache: "state",
+  "cached_key / value": "state",
+  past_key: "state",
+  past_value: "state",
+  past_k: "state",
+  past_v: "state",
+  retained_key: "state",
+  retained_value: "state",
   compressed_KV: "state",
+  compressed_kv: "state",
+  compressed_latent: "state",
+  rotary_key: "state",
+  gdla_kv_latent: "state",
   main_kv: "state",
+  decoder_main_kv: "state",
   window_kv: "state",
+  window_latent: "state",
   index_key: "state",
+  ssm_state: "state",
+  conv_state: "state",
+  short_conv_state: "state",
+  qk_conv_state: "state",
+  delayed_value: "state",
+  matrix_state: "state",
+  normalizer_state: "state",
+  stabilizer_state: "state",
+  recurrent_matrix: "state",
 };
 /** Adapter symbols are translated once; consumers use typed axes and tensor roles. */
 export function annotateTensor(tensor: Tensor): Tensor {
+  const inferredRole: TensorRole | undefined =
+    tensorRoles[tensor.name] ??
+    (/^next_.*state$|^next_recurrent_matrix$|^main_kv_layer_\d+$|^index_k_layer_\d+$/.test(
+      tensor.name,
+    )
+      ? "state"
+      : undefined);
   return {
     ...tensor,
     axes: tensor.axes ?? tensor.symbols.map((s) => axisRoles[s] ?? "feature"),
-    role: tensor.role ?? tensorRoles[tensor.name] ?? "activation",
+    role: tensor.role ?? inferredRole ?? "activation",
   };
 }
 export function tensorAxes(tensor: Tensor): AxisRole[] {

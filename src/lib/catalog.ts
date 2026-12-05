@@ -1,10 +1,12 @@
 import type { ModelConfig, RawConfig, Scenario, Tensor } from "./model";
 import { qwen35MediaProfile } from "./qwen-vision";
+import { m4Media, msa2, msa2Cache, msa2Weights } from "./minimax-m4";
 
 export type Mixer =
   | "attention"
   | "mla"
   | "dsa"
+  | "msa2"
   | "csa"
   | "delta"
   | "kda"
@@ -73,6 +75,7 @@ export interface CatalogConfig {
   sink: boolean;
   tied: boolean;
   head: boolean;
+  finalNorm: boolean;
   embeddingScale: number;
   mtp: number;
   softcap: number | null;
@@ -88,6 +91,7 @@ export function externalMediaKeys(catalog: CatalogConfig, modality: "vision" | "
   return catalog.mediaKeys.filter(k => modality === "vision" ? /vision|visual|video/.test(k) : k.includes("audio"));
 }
 export const CATALOG_TYPES = new Set([
+  "minimax_m4_report",
   "ergo",
   "olmicro",
   "alice_ai",
@@ -315,6 +319,7 @@ export function catalogText(raw: RawConfig): {
 }
 export function normalizeCatalog(raw: RawConfig): ModelConfig {
   const { text: c, type } = catalogText(raw);
+  const m4 = type === "minimax_m4_report";
   const architectures = raw.architectures ?? c.architectures;
   if (
     architectures !== undefined &&
@@ -333,7 +338,11 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
   for (const key of [
     "rms_norm_eps",
     "norm_eps",
+    "norm_epsilon",
     "layer_norm_epsilon",
+    "layer_norm_eps",
+    "layernorm_epsilon",
+    "block_norm_eps",
     "sliding_window",
     "sliding_window_size",
     "kv_lora_rank",
@@ -420,6 +429,14 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
       "num_blocks",
       "num_layers",
     ]);
+  if (m4 && (h !== 7168 || baseLayers !== 68 || n("num_attention_heads") !== 128 ||
+      n("num_key_value_heads") !== 1 || n("head_dim") !== 256 ||
+      n("num_experts") !== 384 || n("num_experts_per_tok") !== 4 ||
+      n("first_k_dense_replace") !== 4 || n("moe_intermediate_size") !== 5120 ||
+      n("n_shared_experts") !== 1 || c.partial_rotary_factor !== 0.25 ||
+      n("reported_total_parameters") !== 2_740_000_000_000 || n("reported_active_parameters") !== 66_000_000_000)) {
+    throw new Error("MSA2 报告适配器需要与 MiniMax M4 技术报告一致的维度与专家配置。");
+  }
   if (baseLayers > 512) throw new Error("最多支持 512 个声明层/块。");
   const isLongcat = type === "longcat_flash" || type === "pro_v",
     layers = baseLayers;
@@ -448,7 +465,7 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
       "hidden_dim",
       "block_ff_dim",
     ],
-    type === "gpt2" ? 4 * h : h * 4,
+    m4 ? 0 : h * 4,
   );
   if (type === "xlstm")
     intermediate =
@@ -609,10 +626,20 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
         "global_attn_every_n_layers",
         num(
           "sliding_window_period",
-          num("_sliding_window_pattern", num("layer_switch", 0)),
+          num(
+            "sliding_window_pattern",
+            num("_sliding_window_pattern", num("layer_switch", 0)),
+          ),
         ),
       );
-      if (period) sliding = (i + 1) % period !== 0;
+      if (period)
+        sliding =
+          (i + 1) % period !== 0 &&
+          !(
+            type === "Motif" &&
+            c.sliding_window_pattern === "interleave" &&
+            i === layers - 1
+          );
     }
     if (Array.isArray(c.local_layer_ids))
       sliding = c.local_layer_ids.includes(i);
@@ -624,7 +651,8 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
             ? "attention"
             : "ffn";
       sliding = false;
-    } else if (types[i] === "conv") kind = "conv";
+    } else if (m4) kind = "msa2";
+    else if (types[i] === "conv") kind = "conv";
     else if (types[i] === "mamba") kind = "mamba";
     else if (types[i] === "linear_attention")
       kind = type === "alice_ai" ? "kda" : "delta";
@@ -664,7 +692,10 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
     else if (type === "zaya") kind = "cca";
     else if (type === "Motif") kind = "gdla";
     else if (type === "deepseek_v4") kind = "csa";
-    if (["qwen4_exp_text"].includes(type) && kind === "attention")
+    if (
+      (["qwen4_exp_text"].includes(type) && kind === "attention") ||
+      (type === "naive_n05_flash" && flag("enable_dsa") && !sliding)
+    )
       kind = "dsa";
     const sparse = rec(c.sparse_attention_config)
       ? c.sparse_attention_config
@@ -685,6 +716,7 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
       localKv = kv,
       dim = baseD,
       vDim = n("v_head_dim", baseD);
+    if (m4) vDim = dim - msa2.rotaryDim;
     if (sliding) {
       localHeads = n(
         ["swa_num_attention_heads", "num_sliding_attention_heads"],
@@ -844,7 +876,7 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
       sharedWidth,
       ratio,
       label:
-        kind === "attention"
+        kind === "msa2" ? "MSA2" : kind === "attention"
           ? sliding
             ? "Sliding GQA"
             : localHeads === localKv
@@ -903,7 +935,12 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
   const loops = n(["total_ut_steps", "num_loops"], 1),
     hc = n(["hc_mult", "mhc_expansion_rate", "hc_count"], 1),
     mtp = n(
-      ["num_nextn_predict_layers", "mtp_num_hidden_layers", "mtp_num_layers"],
+      [
+        ...(c.use_mtp !== false ? ["num_mtp_modules"] : []),
+        "num_nextn_predict_layers",
+        "mtp_num_hidden_layers",
+        "mtp_num_layers",
+      ],
       rec(raw.mtp_config) ? Number(raw.mtp_config.num_hidden_layers) || 0 : 0,
       0,
     );
@@ -984,7 +1021,7 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
     (k) => /vision|visual|audio|video/.test(k) && rec(raw[k]),
   );
   const mediaProfile = type === "qwen3_5_text" && rec(raw.vision_config)
-    ? qwen35MediaProfile(raw.vision_config,h) : undefined;
+    ? qwen35MediaProfile(raw.vision_config,h) : m4 ? m4Media : undefined;
   const extras: string[] = [];
   if (profiles.length !== layers)
     extras.push(
@@ -1092,7 +1129,12 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
     routerBias: type === "gpt_oss",
     sink:
       type === "gpt_oss" ||
-      flag("learnable_sink", "sink", "add_swa_attention_sink_bias"),
+      flag(
+        "learnable_sink",
+        "sink",
+        "add_swa_attention_sink_bias",
+        "add_full_attention_sink_bias",
+      ),
     tied:
       c.tie_word_embeddings === true ||
       c.tie_embedding === true ||
@@ -1103,7 +1145,11 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
       !String(
         (architectures as string[] | undefined)?.[0] ?? "ForCausalLM",
       ).endsWith("Model"),
-    embeddingScale: type === "olmicro" ? num("embed_scale", Math.sqrt(h)) : num("embedding_multiplier", 1),
+    finalNorm: c.final_norm !== false,
+    embeddingScale:
+      type === "olmicro"
+        ? num("embed_scale", Math.sqrt(h))
+        : num("embedding_multiplier", num("embedding_multiplier_scale", 1)),
     mtp,
     softcap: cap,
     extras,
@@ -1134,7 +1180,8 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
     heads,
     kvHeads: kv,
     headDim: baseD,
-    vocab: n("vocab_size"),
+    // Report-only fields have no numeric weight contribution or materialized tensor.
+    vocab: m4 && c.vocab_size == null ? 0 : n("vocab_size"),
     maxPosition: n(
       [
         "max_position_embeddings",
@@ -1147,7 +1194,19 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
     activation: catalog.activation,
     normEps: num(
       "rms_norm_eps",
-      num("norm_eps", num("layer_norm_epsilon", 1e-5)),
+      num(
+        "norm_eps",
+        num(
+          "norm_epsilon",
+          num(
+            "layer_norm_epsilon",
+            num(
+              "layer_norm_eps",
+              num("layernorm_epsilon", num("block_norm_eps", 1e-5)),
+            ),
+          ),
+        ),
+      ),
     ),
     dtype: ["bfloat16", "float16", "float32"].includes(dtype)
       ? (dtype as ModelConfig["dtype"])
@@ -1184,9 +1243,9 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
       ...extras,
     ],
   };
-  catalogParameters(model);
+  computeCatalogParameters(model);
   for (const p of profiles) {
-    for (const value of [p.intermediate, p.expertWidth, p.expertHidden])
+    for (const value of [p.expertWidth, p.expertHidden, ...(m4 && !p.intermediate ? [] : [p.intermediate])])
       if (!Number.isSafeInteger(value) || value <= 0)
         throw new Error("层维度超出安全整数范围。");
     for (const state of catalogState(
@@ -1200,6 +1259,13 @@ export function normalizeCatalog(raw: RawConfig): ModelConfig {
   return model;
 }
 
+export function catalogLayerSink(a: CatalogConfig, p: CatalogLayer): boolean {
+  if (!a.sink) return false;
+  if (p.window && a.text.add_swa_attention_sink_bias === false) return false;
+  if (!p.window && a.text.add_full_attention_sink_bias === false) return false;
+  return true;
+}
+
 export function catalogLayerParams(m: ModelConfig, p: CatalogLayer) {
   const a = m.catalog!,
     h = m.hidden,
@@ -1207,7 +1273,9 @@ export function catalogLayerParams(m: ModelConfig, p: CatalogLayer) {
     key = p.kvHeads * p.headDim,
     val = p.kvHeads * p.valueDim;
   let attention = 0;
-  if (["attention", "dsa"].includes(p.kind) && !a.kvRank) {
+  if (p.kind === "msa2") {
+    attention = msa2Weights(m).total;
+  } else if (["attention", "dsa"].includes(p.kind) && !a.kvRank) {
     attention =
       h * (query + key + val + p.heads * p.valueDim) +
       (a.attentionBias ? query + key + val + h : 0);
@@ -1227,7 +1295,7 @@ export function catalogLayerParams(m: ModelConfig, p: CatalogLayer) {
       attention -= h * val + (a.attentionBias ? val : 0);
     if (a.type.startsWith("muse_") && a.qkNorm === "head")
       attention -= 2 * p.headDim;
-    if (a.sink) attention += p.heads;
+    if (catalogLayerSink(a, p)) attention += p.heads;
     if (a.type === "glm4_moe" && a.attentionBias) attention -= h;
   } else if (["mla", "dsa"].includes(p.kind) && a.kvRank) {
     attention =
@@ -1368,7 +1436,7 @@ export function catalogLayerParams(m: ModelConfig, p: CatalogLayer) {
       (p.repeats === 2 ? 6 * h * p.intermediate + 2 * h : 0),
   };
 }
-export function catalogParameters(m: ModelConfig) {
+function computeCatalogParameters(m: ModelConfig) {
   const a = m.catalog!,
     perLayer = a.profiles.map((p) => catalogLayerParams(m, p)),
     backbone = perLayer.reduce(
@@ -1385,7 +1453,7 @@ export function catalogParameters(m: ModelConfig) {
       position +
       (a.tied ? 0 : lmHead) +
       backbone +
-      m.hidden * (a.type === "gpt2" ? 2 : 1);
+      (a.finalNorm ? m.hidden * (a.type === "gpt2" ? 2 : 1) : 0);
   if (!Number.isSafeInteger(total))
     throw new Error("结构参数规模超过安全整数。");
   return {
@@ -1409,6 +1477,19 @@ export function catalogParameters(m: ModelConfig) {
     partial: a.partialParams,
   };
 }
+const catalogParamsCache = new WeakMap<
+  ModelConfig,
+  { partial: boolean; head: boolean; result: ReturnType<typeof computeCatalogParameters> }
+>();
+export function catalogParameters(m: ModelConfig) {
+  const a = m.catalog!;
+  const cached = catalogParamsCache.get(m);
+  if (cached && cached.partial === a.partialParams && cached.head === a.head)
+    return cached.result;
+  const result = computeCatalogParameters(m);
+  catalogParamsCache.set(m, { partial: a.partialParams, head: a.head, result });
+  return result;
+}
 export function catalogState(
   m: ModelConfig,
   s: Scenario,
@@ -1418,6 +1499,7 @@ export function catalogState(
     total = s.past + s.sequence,
     length = p.window ? Math.min(total, p.window) : total,
     base = { dtype: s.dtype } as const;
+  if (p.kind === "msa2") return msa2Cache(m,s);
   if (
     (["attention", "dsa"].includes(p.kind) && !a.kvRank) ||
     p.kind === "difftpa"
@@ -1672,6 +1754,119 @@ export function catalogAttentionParts(m: ModelConfig, p: CatalogLayer) {
     : 0;
   const output = catalogLayerParams(m, p).attention - query - kv - expansion;
   return { query, kv, expansion, output };
+}
+
+/** Partition specialized recurrent, convolutional and differential mixer weights so nodes sum to layer attention. */
+export function catalogMixerParts(m: ModelConfig, p: CatalogLayer) {
+  const a = m.catalog!,
+    h = m.hidden,
+    r = a.recurrent,
+    total = catalogLayerParams(m, p).attention;
+  if (p.kind === "mamba" && r) {
+    const inner = r.heads * r.valueDim,
+      conv = inner + 2 * r.groups * r.stateSize;
+    const inputProj = h * (inner + conv + r.heads);
+    const shortConv =
+      conv * r.kernel + (a.text.use_conv_bias !== false ? conv : 0);
+    const stateUpdate = 3 * r.heads + inner;
+    const outProj = inner * h;
+    return { inputProj, shortConv, stateUpdate, outProj };
+  }
+  if ((p.kind === "delta" || p.kind === "kda") && r) {
+    const qkv = 2 * r.groups * r.keyDim + r.heads * r.valueDim;
+    const inputProj = h * (qkv + r.heads * (r.valueDim + 2));
+    const shortConv = qkv * r.kernel;
+    const stateUpdate = 2 * r.heads + r.valueDim;
+    const outProj = r.heads * r.valueDim * h;
+    return { inputProj, shortConv, stateUpdate, outProj };
+  }
+  if (p.kind === "lightning" && r) {
+    const inputProj = h * r.heads * (2 * r.keyDim + 2 * r.valueDim);
+    const outProj = r.heads * r.valueDim * h;
+    return { inputProj, shortConv: 0, stateUpdate: 0, outProj };
+  }
+  if (p.kind === "mlstm" && r) {
+    const inputProj = h * r.heads * (2 * r.keyDim + 2 * r.valueDim);
+    const shortConv = 2 * h * r.heads + 2 * r.heads;
+    const stateUpdate = r.heads * r.valueDim;
+    const outProj = r.heads * r.valueDim * h;
+    return { inputProj, shortConv, stateUpdate, outProj };
+  }
+  if (p.kind === "conv") {
+    const kernel = r?.kernel ?? (Number(a.text.conv_L_cache) || 3);
+    return {
+      inputProj: 3 * h * h,
+      shortConv: h * kernel,
+      stateUpdate: 0,
+      outProj: h * h,
+    };
+  }
+  if (p.kind === "mamba3") {
+    const inner = 2 * h,
+      heads = inner / Number(a.text.mamba_headdim);
+    const state = Number(a.text.mamba_d_state),
+      rank = Number(a.text.mamba_mimo_dim);
+    const outProj = inner * h;
+    const stateUpdate = 2 * heads * state * rank;
+    return {
+      inputProj: total - stateUpdate - outProj,
+      shortConv: 0,
+      stateUpdate,
+      outProj,
+    };
+  }
+  if (p.kind === "difftpa") {
+    const signalWidth = Number(a.text.num_signal_heads_diff) * p.valueDim;
+    const factors = 2 * Number(a.text.tpa_rank) * (p.kvHeads + p.headDim);
+    const inputProj = h * (p.heads * p.headDim + factors);
+    const outProj = signalWidth * h;
+    return {
+      inputProj,
+      shortConv: 0,
+      stateUpdate: total - inputProj - outProj,
+      outProj,
+    };
+  }
+  if (p.kind === "csa") {
+    const rank = Number(a.text.q_lora_rank) || 0,
+      groups = Number(a.text.o_groups) || 1,
+      outRank = Number(a.text.o_lora_rank) || 0;
+    const qProj = h * rank + rank + rank * p.heads * p.headDim;
+    const kvProj = h * p.headDim + p.headDim;
+    const core = p.heads;
+    const outProj = (p.heads * p.headDim + groups * h) * outRank;
+    return { qProj, kvProj, core, outProj };
+  }
+  if (p.kind === "cca") {
+    const val = p.kvHeads * p.valueDim;
+    const kvProj = h * val;
+    const core = p.kvHeads;
+    const outProj = p.heads * p.valueDim * h;
+    return {
+      qProj: total - kvProj - core - outProj,
+      kvProj,
+      core,
+      outProj,
+    };
+  }
+  if (p.kind === "gdla") {
+    const signals = p.heads - Number(a.text.num_noise_heads || 0);
+    const qProj =
+      h * a.qRank +
+      a.qRank +
+      a.qRank * p.heads * p.headDim +
+      (a.text.elementwise_attn_output_gate
+        ? a.qRank * signals * p.valueDim
+        : 0);
+    const outProj = signals * p.valueDim * h;
+    return {
+      qProj,
+      kvProj: total - qProj - outProj,
+      core: 0,
+      outProj,
+    };
+  }
+  return null;
 }
 export function catalogMlpParts(m: ModelConfig, p: CatalogLayer) {
   const a = m.catalog!,

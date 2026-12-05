@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { isRecord, normalizeConfig, type ModelConfig } from "../lib/model";
 import { fetchConfig, MAX_CONFIG_BYTES } from "../lib/huggingface";
+import { referenceModel } from "../lib/reference-multimodal";
 
 export default function ImportDialog({
   open,
@@ -85,7 +86,6 @@ export default function ImportDialog({
         } else {
           // Identical config files may be shared by a base, instruct or thinking release.
           // A pasted/file import supplies geometry, not a checkpoint identity.
-          const { referenceModel } = await import("../lib/reference-multimodal");
           config = referenceModel(raw, snapshot.mediaProfile!, snapshot.variants[0].backboneFields);
         }
       } else config = normalizeConfig(raw);

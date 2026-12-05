@@ -429,7 +429,7 @@ export function deepseekShapes(m: ModelConfig, s: Scenario, index: number) {
   };
 }
 
-export function deepseekParameters(m: ModelConfig) {
+function computeDeepseekParameters(m: ModelConfig) {
   const d = m.deepseek!,
     h = m.hidden,
     dim = m.headDim,
@@ -533,6 +533,17 @@ export function deepseekParameters(m: ModelConfig) {
     hc,
     activeExpertsPerToken: (d.topExperts + d.sharedExperts) * expert,
   };
+}
+const deepseekParamsCache = new WeakMap<
+  ModelConfig,
+  { architecture: string; result: ReturnType<typeof computeDeepseekParameters> }
+>();
+export function deepseekParameters(m: ModelConfig) {
+  const cached = deepseekParamsCache.get(m);
+  if (cached && cached.architecture === m.architecture) return cached.result;
+  const result = computeDeepseekParameters(m);
+  deepseekParamsCache.set(m, { architecture: m.architecture, result });
+  return result;
 }
 
 export function deepseekMemory(m: ModelConfig, s: Scenario) {

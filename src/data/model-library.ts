@@ -140,33 +140,55 @@ export function selectionForPreset(presetId: string): ModelSelection {
   return { entryId: entry.id, variantId: variant.id };
 }
 
-export async function loadLibraryModel(
+const loadedModels = new Map<
+  string,
+  Promise<{ model: ModelConfig; name: string; source: string }>
+>();
+
+export function loadLibraryModel(
   selection: ModelSelection,
 ): Promise<{ model: ModelConfig; name: string; source: string }> {
-  const entry = modelLibrary.find((e) => e.id === selection.entryId),
-    variant = entry?.variants.find((v) => v.id === selection.variantId);
-  if (!entry || !variant) throw new Error("此模型或配置版本不存在。");
-  if (variant.loadConfig) {
-    const raw = await variant.loadConfig();
-    const model = entry.mediaProfile ? referenceModel(raw,entry.mediaProfile,variant.backboneFields) : normalizeConfig(raw);
-    model.officialSource = { url: entry.factSheetUrl, configUrl: variant.configUrl, revision: variant.revision!,
-      ...(variant.sourceNote ? {note:variant.sourceNote} : {}), ...(variant.auxiliarySources?.length ? {references:variant.auxiliarySources} : {}) };
-    if (variant.sourceNote) model.warnings.unshift(variant.sourceNote);
-    return { model, name: entry.name, source: variant.repo };
-  }
-  if (variant.galleryEntry)
+  const cacheKey = `${selection.entryId}/${selection.variantId}`;
+  const cached = loadedModels.get(cacheKey);
+  if (cached) return cached;
+  const pending = (async () => {
+    const entry = modelLibrary.find((e) => e.id === selection.entryId),
+      variant = entry?.variants.find((v) => v.id === selection.variantId);
+    if (!entry || !variant) throw new Error("此模型或配置版本不存在。");
+    if (variant.loadConfig) {
+      const raw = await variant.loadConfig();
+      const model = entry.mediaProfile
+        ? referenceModel(raw, entry.mediaProfile, variant.backboneFields)
+        : normalizeConfig(raw);
+      model.officialSource = {
+        url: entry.factSheetUrl,
+        configUrl: variant.configUrl,
+        revision: variant.revision!,
+        ...(variant.sourceNote ? { note: variant.sourceNote } : {}),
+        ...(variant.auxiliarySources?.length
+          ? { references: variant.auxiliarySources }
+          : {}),
+      };
+      if (variant.sourceNote) model.warnings.unshift(variant.sourceNote);
+      return { model, name: entry.name, source: variant.repo };
+    }
+    if (variant.galleryEntry)
+      return {
+        model: await loadGalleryModel(variant.galleryEntry),
+        name: entry.name,
+        source: variant.repo,
+      };
+    const preset = presets.find((p) => p.id === variant.presetId);
+    if (!preset) throw new Error("模型配置快照缺失。");
     return {
-      model: await loadGalleryModel(variant.galleryEntry),
-      name: entry.name,
+      model: normalizeConfig(preset.raw),
+      name: `${entry.name} · ${variant.label}`,
       source: variant.repo,
     };
-  const preset = presets.find((p) => p.id === variant.presetId);
-  if (!preset) throw new Error("模型配置快照缺失。");
-  return {
-    model: normalizeConfig(preset.raw),
-    name: `${entry.name} · ${variant.label}`,
-    source: variant.repo,
-  };
+  })();
+  pending.catch(() => loadedModels.delete(cacheKey));
+  loadedModels.set(cacheKey, pending);
+  return pending;
 }
 
 // Ignore separators and letter case, but keep decimals and complete numbers:
@@ -176,41 +198,78 @@ const searchTokens = (value: string) =>
     .normalize("NFKC")
     .toLowerCase()
     .match(/\p{L}+|\d+(?:\.\d+)*/gu) ?? [];
+
+const indexedFieldsCache = new WeakMap<LibraryEntry, string[]>();
+function entrySearchFields(entry: LibraryEntry): string[] {
+  let fields = indexedFieldsCache.get(entry);
+  if (!fields) {
+    fields = [
+      entry.name,
+      entry.company,
+      entry.attention,
+      entry.layerMix,
+      entry.technicalSummary,
+      ...entry.techniques.map((technique) => technique.name),
+      entry.decoder,
+      entry.modelType,
+      ...(entry.media
+        ? [
+            categoryNames[entry.media.category],
+            ...entry.media.inputs.map((i) => modalityNames[i]),
+            ...(entry.media.jointAV ? ["原生音视频", "音视频联合"] : []),
+          ]
+        : []),
+      ...entry.aliases.filter((alias) => alias !== entry.id),
+      ...entry.variants.flatMap((v) => [v.repo, v.label]),
+    ].map((value) => searchTokens(value).join(" "));
+    indexedFieldsCache.set(entry, fields);
+  }
+  return fields;
+}
+
+let cachedQueryRaw = "";
+let cachedQuerySlug = "";
+let cachedQueryPatterns: RegExp[] = [];
+function compiledQuery(query: string) {
+  if (query === cachedQueryRaw) {
+    return { slug: cachedQuerySlug, patterns: cachedQueryPatterns };
+  }
+  cachedQueryRaw = query;
+  cachedQuerySlug = query.normalize("NFKC").trim().toLowerCase();
+  cachedQueryPatterns = !cachedQuerySlug
+    ? []
+    : query
+        .trim()
+        .split(/\s+/)
+        .map(searchTokens)
+        .filter((tokens) => tokens.length > 0)
+        .map(
+          (tokens) =>
+            new RegExp(
+              tokens
+                .map((token) =>
+                  /^\d/.test(token)
+                    ? `(?<![\\d.])${token.replace(/\./g, "\\.")}(?![\\d.])`
+                    : token,
+                )
+                .join("\\s*"),
+              "u",
+            ),
+        );
+  return { slug: cachedQuerySlug, patterns: cachedQueryPatterns };
+}
+
 export function matchesLibraryQuery(
   entry: LibraryEntry,
   query: string,
 ): boolean {
-  if (query.normalize("NFKC").trim().toLowerCase() === entry.id) return true;
+  const { slug, patterns } = compiledQuery(query);
+  if (!slug) return true;
+  if (slug === entry.id) return true;
+  if (!patterns.length) return true;
   // Slugs flatten decimal versions (3.8 -> 3-8), so only match a slug exactly.
-  const fields = [
-    entry.name,
-    entry.company,
-    entry.attention,
-    entry.layerMix,
-    entry.technicalSummary,
-    ...entry.techniques.map((technique) => technique.name),
-    entry.decoder,
-    entry.modelType,
-    ...(entry.media ? [categoryNames[entry.media.category], ...entry.media.inputs.map(i=>modalityNames[i]), ...(entry.media.jointAV?["原生音视频","音视频联合"]:[])] : []),
-    ...entry.aliases.filter((alias) => alias !== entry.id),
-    ...entry.variants.flatMap((v) => [v.repo, v.label]),
-  ].map((value) => searchTokens(value).join(" "));
-  return query
-    .trim()
-    .split(/\s+/)
-    .map(searchTokens)
-    .filter((tokens) => tokens.length)
-    .every((tokens) => {
-      const pattern = new RegExp(
-        tokens
-          .map((token) =>
-            /^\d/.test(token)
-              ? `(?<![\\d.])${token.replace(/\./g, "\\.")}(?![\\d.])`
-              : token,
-          )
-          .join("\\s*"),
-        "u",
-      );
-      return fields.some((field) => pattern.test(field));
-    });
+  const fields = entrySearchFields(entry);
+  return patterns.every((pattern) =>
+    fields.some((field) => pattern.test(field)),
+  );
 }

@@ -1,6 +1,6 @@
 # 画廊条目覆盖清单
 
-快照：2026-12-02，共 138 项。所有条目可加载；「主干结构」表示语言主干的逻辑模块与状态，不承诺整模型逐算子或媒体编码器覆盖。
+快照：2026-12-04，共 140 项。所有条目可加载；「主干结构」表示语言主干的逻辑模块与状态，不承诺整模型逐算子或媒体编码器覆盖。
 
 | 模型                                                                                                                                                                      | 实现范围 | 配置类型            | 参数核对              | 来源说明                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------------------- | --------------------- | ------------------------------------------------------------------------------------------- |
@@ -142,3 +142,5 @@
 | [Olmicro (2.7B)](https://huggingface.co/allenai/olmicro-2.7b-base/blob/7a7826f1f95306b8e8f11da69a4ae6905dceab89/config.json) | 主干结构 | olmicro | 发布权重形状已核对 | 公开配置快照 |
 | [Amazon Ergo (1.1T-A55B)](https://huggingface.co/Amazon-FMR/Ergo/blob/5700ec7df58ec686f71aff5705e640c03aa530f9/config.json) | 主干结构 | ergo | 发布权重形状已核对 | 公开配置快照 |
 | [DR-Tulu2 (4B)](https://huggingface.co/allenai/DR-Tulu2-4B/blob/bde87918a2252548660c1ed7cdb46bc87fc341d9/config.json) | 主干结构 | qwen3_5_text | 发布权重形状已核对 | 配置保留视觉分支。MTP 字段为 1，发布权重索引未列出 MTP 参数；语言主干和视觉编码器分别统计。 |
+| [OpenEuroLLM Prelude (9B)](https://huggingface.co/openeurollm/prelude-base/blob/e0166e2f7bfdf83eec5c46f8004dd65c30003bb8/config.json) | 专用视图 | qwen3 | 发布权重形状已核对 | 公开配置快照 |
+| [MiniMax M4 (2.74T-A66B)](https://github.com/MiniMax-AI/MiniMax-M4/blob/d9eb072eccf724f68ad96c53d0a57cd887d4843c/docs/MiniMax_M4_Technical_Report.pdf) | 主干结构 | minimax_m4_report | 报告派生，参数小计 | 技术报告派生。2.74T 总参数、66B 激活参数为官方报告值。词表大小、前四层稠密 FFN 宽度、归一化 ε 与完整权重未公开；这些权重和临时缓存不计入结构小计。 |

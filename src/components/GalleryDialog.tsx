@@ -26,6 +26,7 @@ import LibraryCachePreview from "./LibraryCachePreview";
 
 function sourceLabel(entry: ModelVariant) {
   const note = entry.sourceNote ?? "";
+  if (note.startsWith("技术报告派生")) return "技术报告派生";
   return /派生|基座|转换|derivative|base architecture|reference configuration|Architecture-derived|GGUF metadata|compatible variant/.test(
     note,
   )
@@ -185,7 +186,22 @@ export default function GalleryDialog({
             aria-label="搜索模型库"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索模型、机构或技术，如 MLA、短卷积…"
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                query.trim() &&
+                filtered.length > 0 &&
+                loading === null
+              ) {
+                e.preventDefault();
+                const first = filtered[0];
+                const chosenVariant =
+                  first.variants.find((v) => v.id === variantIds[first.id]) ??
+                  first.variants[0];
+                void select(first, chosenVariant);
+              }
+            }}
+            placeholder="搜索模型、机构或技术（回车直接加载首项）…"
           />
           {query && (
             <button
@@ -244,6 +260,18 @@ export default function GalleryDialog({
           <button className="filter-reset" onClick={resetFilters}>
             重置筛选
             <X size={12} />
+          </button>
+        )}
+        {selection && filtered.some((m) => m.id === selection.entryId) && (
+          <button
+            className="filter-reset"
+            onClick={() => {
+              results.current
+                ?.querySelector<HTMLElement>("[data-current]")
+                ?.scrollIntoView({ block: "center", behavior: "smooth" });
+            }}
+          >
+            定位当前模型
           </button>
         )}
         <span>画廊快照 {gallerySnapshot} · 按需载入配置</span>

@@ -1,7 +1,9 @@
 import type { ModuleData, ModuleNode, View } from "./graph";
 import type { ModelConfig } from "./model";
 import type { Calculation } from "./hyper-connections";
+import { catalogLayerSink } from "./catalog";
 import { mediaCalculation } from "./media-calculations";
+import { m4Report } from "./minimax-m4";
 
 type Step = Calculation["steps"][number];
 const calc = (...steps: Step[]): Calculation => ({ steps });
@@ -85,6 +87,8 @@ function attentionCore(
   const scale =
     d.details.find(([k]) => k === "scale" || k === "scaling")?.[1] ??
     (m.gemma ? "1" : `1/√${p?.headDim ?? m.headDim}`);
+  const attnCap = d.details.find(([k]) => k === "attention softcap")?.[1];
+  const hasSink = m.catalog && p ? catalogLayerSink(m.catalog, p) : false;
   return calc(
     [
       "查询匹配键",
@@ -93,13 +97,22 @@ function attentionCore(
         : "每个查询只与所属键值头的键匹配。分数缩放取自当前层。",
       `sᵢⱼ = (Qᵢ · Kⱼ) × ${scale}`,
     ],
+    ...(attnCap
+      ? [
+          [
+            "注意力分数软上限",
+            `在遮挡与归一化前，将点积分数平滑限制在 ±${attnCap} 内。`,
+            `sᵢⱼ ← ${attnCap} · tanh(sᵢⱼ / ${attnCap})`,
+          ] as Step,
+        ]
+      : []),
     [
       "限制可见位置",
       p?.window || d.attention?.window
         ? `只保留允许的因果位置和当前层窗口（${p?.window ?? d.attention?.window}）。`
         : "应用当前层的因果或稀疏可见位置规则。",
     ],
-    m.catalog?.sink
+    hasSink
       ? [
           "归一化并保留 sink 质量",
           "归一化分母还包含本头的 sink 分数，其概率质量没有对应的值向量。",
@@ -209,6 +222,14 @@ export function operatorCalculation(
     p = a?.profiles[index];
   const media = mediaCalculation(node, m, view);
   if (media) return media;
+  if (p?.kind === "msa2") {
+    if (id === "lm-head" && !m.vocab)
+      return calc(["输出词表分数","将最终归一化的隐藏向量线性映射到词表。报告未披露词表行数，以 V 表示。","logits = Wout · h，Wout ∈ ℝ^(V × H)"]);
+    if (id === "q-proj" || id === "kv-proj" || id === "attention-core" || id === "sparse-indexer")
+      return {steps:[[d.title,d.description,d.formula]],reference:{label:"MiniMax M4 技术报告 §2.1，式 1–6",url:m4Report}};
+    if (id === "router") return calc(["文本 token 路由","为每个文本位置选择 384 个路由专家中的 4 个。共享专家在路由集合之外执行。"],["视觉 token 路由","报告描述按块的 expert-choice 路由。图中的 Top-4 槽位与活跃数描述文本路径。"]);
+    if (id === "dense-ffn") return calc(["稠密前馈","来自该层归一化的单个隐藏向量经过前馈变换后写回残差，输入与输出均为 7,168 维。","h′ = h + FFN(RMSNorm(h))"]);
+  }
   if (a?.type === "ergo") {
     if (id === "attn-add" || id === "output" && view === "layer")
       return calc(["取得分支门值","注意力与前馈各有一组可学习的逐通道参数。sigmoid 决定对应子层输出的权重。","g = sigmoid(w)"],
@@ -262,6 +283,17 @@ export function operatorCalculation(
       [
         "交给递归更新",
         "将门控值和当前键值送入矩阵记忆，状态更新在下一步完成。",
+      ],
+    );
+  if (id === "short-conv" && p?.kind === "lightning")
+    return calc(
+      [
+        "直通投影特征",
+        "Lightning Attention 在此步不设置独立可训练短卷积核，直接将投影后的 Q/K/V 送入线性状态递推。",
+      ],
+      [
+        "准备块内与块间衰减",
+        "按头组织线性注意力的位置衰减系数，供下一步记忆累积与查询读出。",
       ],
     );
   if (id === "short-conv" && (p?.kind === "kda" || p?.kind === "delta"))
@@ -338,7 +370,7 @@ export function operatorCalculation(
     return calc(
       [
         "按 token ID 查表",
-        `每个位置从词表矩阵取一行，保留 batch 与序列轴。表有 ${m.vocab} 行，每行 ${m.hidden} 个通道。`,
+        m.vocab ? `每个位置从词表矩阵取一行，保留 batch 与序列轴。表有 ${m.vocab} 行，每行 ${m.hidden} 个通道。` : `每个 token ID 查得 ${m.hidden} 维嵌入。报告未公开词表行数。`,
         "e[b,s,:] = Wembed[ids[b,s],:]",
       ],
       ...(m.gemma || (a && a.embeddingScale !== 1)
@@ -368,7 +400,12 @@ export function operatorCalculation(
         "xₜ = Wtoken[idₜ] + Wpos[positionₜ]",
       ],
     );
-  if (id === "lm-head" && d.params > 0)
+  if (id === "lm-head" && d.params > 0) {
+    const outScale =
+      typeof a?.text.output_multiplier_scale === "number" &&
+      a.text.output_multiplier_scale !== 1
+        ? a.text.output_multiplier_scale
+        : null;
     return calc(
       [
         "选择输出位置",
@@ -379,7 +416,9 @@ export function operatorCalculation(
       [
         "映射到词表",
         `对每个输出位置沿 ${m.hidden} 个隐藏通道求点积，得到 ${m.vocab} 个词表分数。`,
-        "logitᵥ = Σⱼ hⱼ Wᵥⱼ",
+        outScale !== null
+          ? `logitᵥ = ${outScale} · Σⱼ hⱼ Wᵥⱼ`
+          : "logitᵥ = Σⱼ hⱼ Wᵥⱼ",
       ],
       ...(a?.softcap || m.gemma?.softcap
         ? [
@@ -391,6 +430,13 @@ export function operatorCalculation(
           ]
         : []),
     );
+  }
+  if (id === "output" && view === "overview")
+    return calc([
+      "交付输出张量",
+      "作为模型前向图的输出边界，将词表 logits 或最终隐藏状态交给下游采样器或调用方。",
+      d.outputs[0] ? `return ${d.outputs[0].name}` : undefined,
+    ]);
   if (id === "q-rope" || id === "k-rope")
     return calc(
       ["确定位置角", "按 token 的绝对位置和本层频率求出各旋转维度对的角度。"],
@@ -645,14 +691,116 @@ export function operatorCalculation(
       "把同一 token 的各头结果拼到同一行。",
       "[B,N,S,D] → [B,S,N,D] → [B,S,N·D]",
     ]);
-  if (id === "k-cache" || id === "v-cache")
+  if (id === "k-cache" || id === "v-cache" || id === "kv-cache")
     return calc(
       [
         "拼接历史与本次状态",
-        "沿 token 轴接上这一步生成的键或值。",
+        "沿 token 轴接上这一步生成的键或值（或低秩 KV latent）。",
         "visible = concat(past, current, token_axis)",
       ],
       ["保留有效范围", d.description],
+    );
+  if (id === "local-kv" && m.deepseek)
+    return calc(
+      [
+        "投影单一共享 KV latent",
+        `每个 token 由 wkv 投影为 ${m.headDim} 维 K/V 共用表示，并执行 RMSNorm。`,
+        "c = RMSNorm(Wkv x)",
+      ],
+      [
+        "尾部旋转并写入窗口",
+        `仅对末尾 ${m.deepseek.ropeDim} 个通道应用 RoPE，写入容量为 ${m.slidingWindow} 的本地滑动窗口。`,
+        "c_rot = concat(c[:-Dr], RoPE(c[-Dr:]))",
+      ],
+    );
+  if (id === "global-kv" && m.deepseek)
+    return d.params > 0
+      ? calc(
+          [
+            "生成压缩全局 latent 与索引键",
+            "Compressor 生成全局共享 latent 并做 RMSNorm；旋转前的表示单独线性投影出共享索引 K。",
+            "c = RMSNorm(Compressor(x))\nKi = Widx_k c + b",
+          ],
+          [
+            "施加尾部 RoPE 并缓存",
+            "对 main KV 的旋转子空间施加 RoPE（紧凑部署下按块量化为 FP4 + scales），供后续消费层共享读取。",
+          ],
+        )
+      : calc(
+          ["读取来源层全局缓存", d.description],
+          ["零拷贝复用", "直接使用所有者层已生成的 main KV 与共享索引 K，本层不重复分配全局缓存。"],
+        );
+  if (id === "indexer" && m.deepseek)
+    return d.params > 0
+      ? calc(
+          [
+            "构造多头索引查询与头权重",
+            `从查询低秩表示投影出 ${m.deepseek.indexHeads} 个索引头（每头 ${m.deepseek.indexDim} 维），并由隐藏状态生成各头打分权重。`,
+            "Qi = reshape(Widx_q q_rank), w = Wh x",
+          ],
+          [
+            "ReLU 相似度汇聚与 Top-K 选择",
+            "索引查询与共享索引键点积，经 ReLU 激活和头权重加权求和，在可见或候选块范围内选出 Top-K 全局条目。",
+            "score = Σₕ wₕ · ReLU(Qi,ₕ Kiᵀ)\nindices = TopK(score)",
+          ],
+        )
+      : calc(
+          ["复用上游 Top-K 索引", d.description],
+          ["重算当前层注意力权重", "候选位置保持不变，稀疏注意力核心仍使用本层自己的 Query 重新计算分数。"],
+        );
+  if (id === "o-group" && m.deepseek)
+    return calc(
+      [
+        "按头分组切分上下文",
+        `将 ${m.heads} 个查询头均分为 ${m.deepseek.oGroups} 组，每组仅组合组内的头通道。`,
+      ],
+      [
+        "组内低秩压缩",
+        `每组通过独立的低秩矩阵压缩到秩 ${m.deepseek.oRank}，显著减少全连接输出投影参数。`,
+        "u₉ = Wₒ,ₐ[g] · context₉",
+      ],
+    );
+  if (id === "draft-project" && m.deepseek)
+    return calc(
+      [
+        "拼接多层主干抽头",
+        `从主干目标层（Layers ${m.deepseek.draftTargets.join(", ")}）读取注意力入口的并行残差流均值并沿特征轴拼接。`,
+        "u = concat(mean_hc(stream_l))",
+      ],
+      [
+        "线性融合与归一化",
+        `将 ${m.deepseek.draftTargets.length * m.hidden} 维拼接特征线性投影回 ${m.hidden} 维并做 RMSNorm。`,
+        "main_x = RMSNorm(Wproj u + b)",
+      ],
+    );
+  if (id === "expert-up" && m.deepseek)
+    return calc(
+      [
+        "按槽位执行专家 Gate 与 Up 投影",
+        `每个 token 选中的 ${m.deepseek.topExperts} 个专家各自将 ${m.hidden} 维输入投影至 ${m.intermediate} 维。`,
+        "g = Wgate,ₑ x, u = Wup,ₑ x",
+      ],
+      [
+        "限幅 SwiGLU 门控",
+        "按配置对分支限幅后执行 SiLU 激活并逐元素相乘。",
+        "h = SiLU(clamp(g)) ⊙ clamp(u)",
+      ],
+    );
+  if (id === "expert-down" && m.deepseek)
+    return calc(
+      [
+        "融合路由权重与降维投影",
+        `将门控后的 ${m.intermediate} 维中间表示乘上归一化路由权重，并通过专家专属矩阵投影回 ${m.hidden} 维。`,
+        "yₑ = Wdown,ₑ (wₑ · h)",
+      ],
+    );
+  if (view === "mlp" && id === "shared-expert" && m.deepseek)
+    return calc(
+      [
+        "全 token 共享前馈",
+        `不经路由筛选，对每个 token 执行中间宽度为 ${m.intermediate} 的 SwiGLU 前馈分支。`,
+        "shared = Wdown (SiLU(Wgate x) ⊙ Wup x)",
+      ],
     );
   if (
     id === "shared-kv" ||
@@ -808,6 +956,61 @@ export function operatorCalculation(
         "gate = GELU_tanh(Wgate h)",
       ],
     );
+  if (id === "ple-table" && m.gemma)
+    return calc(
+      [
+        "按 Token ID 查询打包嵌入表",
+        `从 ${m.gemma.pleVocab.toLocaleString("en-US")} 行词表中取出该 token 对应全部 ${m.layers} 层的专属分量（媒体软 token 位置使用 PAD）。`,
+      ],
+      [
+        "缩放并重排为逐层轴",
+        `乘以 √${m.gemma.pleDim} 后重排为 [B, S, ${m.layers}, ${m.gemma.pleDim}]。`,
+        "token_ple = reshape(Wple[ids] · √Dple)",
+      ],
+    );
+  if (id === "ple-project" && m.gemma)
+    return calc(
+      [
+        "上下文线性展开",
+        `将合并多模态特征后的输入嵌入除以 √${m.hidden}，一次性线性映射出全部层的上下文条件。`,
+      ],
+      [
+        "重排与逐层归一化",
+        `重排为 [B, S, ${m.layers}, ${m.gemma.pleDim}] 后沿最后一维执行 RMSNorm。`,
+        "context_ple = RMSNorm(reshape(Wctx(inputs_embeds / √H)))",
+      ],
+    );
+  if (id === "ple-combine" && m.gemma)
+    return calc([
+      "等权方差保持合并",
+      "将词表身份 PLE 与上下文投影 PLE 逐元素相加，并乘以 1/√2 保持数值尺度稳定。",
+      "ple = (token_ple + context_ple) / √2",
+    ]);
+  if (id === "ple-slice" && m.gemma)
+    return calc([
+      "提取当前层专属切片",
+      `沿层维度索引第 ${index} 层，得到形状为 [B, S, ${m.gemma.pleDim}] 的条件信号。`,
+      `ple_l = ple[:, :, ${index}, :]`,
+    ]);
+  if (id === "ple-output" && m.gemma)
+    return calc(
+      [
+        "投影回隐藏空间并归一化",
+        `将门控调制后的 ${m.gemma.pleDim} 维信号线性投影回 ${m.hidden} 维，再经本层 RMSNorm。`,
+        "u = RMSNorm(Wproj gated_ple)",
+      ],
+      [
+        "合入第三条残差",
+        "将归一化后的逐层信号加回本层 MLP 残差后的主干状态。",
+        "y = x + u",
+      ],
+    );
+  if (id === "layer-scale" && m.gemma)
+    return calc([
+      "乘以层固定标量",
+      "按预训练 buffer 中的 layer_scalar 缩放整层输出，不引入额外可训练参数。",
+      "output = x · layer_scalar",
+    ]);
   if (id === "cache-summary")
     return calc(
       [
@@ -856,7 +1059,7 @@ export function operatorCalculation(
     ]);
   if (
     d.category === "norm" &&
-    /^RMSNorm$|^RMS Normalization$|^Final Vision Norm$|^Thinker RMSNorm$/.test(
+    /^RMSNorm$|^RMS Normalization$|^Embedding RMSNorm$|^Final Vision Norm$|^Thinker RMSNorm$/.test(
       d.title,
     )
   )
@@ -1019,6 +1222,142 @@ export function operatorCalculation(
       ["提高时间分辨率", "按所列倍率逐级上采样 Mel 特征。"],
       ["合成时域采样", "各级残差卷积整合不同感受野的特征，最后输出一维波形。"],
     );
+  if (id === "lc-dense0" || id === "lc-dense1")
+    return calc(
+      [
+        "门控与上投影",
+        `将 ${m.hidden} 维状态分别投影到宽度为 ${p?.intermediate ?? m.intermediate} 的门控与上投影分支。`,
+        "gate = Wgate x, up = Wup x",
+      ],
+      [
+        "激活并投回残差宽度",
+        "门控分支经激活函数后与上投影逐元素相乘，再线性映射回隐藏维度。",
+        `y = Wdown (${m.activation}(gate) ⊙ up)`,
+      ],
+    );
+  if (
+    (id === "attn-add" || id === "output") &&
+    view === "layer" &&
+    a?.norm === "special" &&
+    a.type !== "ergo"
+  )
+    return calc(
+      [
+        "读取子层输出与残差状态",
+        "同时接收当前子层（注意力或前馈）的变换结果与进入子层前的残差表示。",
+      ],
+      [
+        "按架构专用规则合并",
+        a.type === "olala"
+          ? "按 GeoNorm 测地线归一化规则更新残差方向与尺度。"
+          : a.type === "dory"
+            ? "按 nGPT 超球面归一化插值更新残差向量。"
+            : "按该检查点声明的残差混合或门控规则合并两路表示，不套用朴素逐元素加法。",
+      ],
+    );
+  if (id === "up-proj" && a?.gatedMlp && d.linear && d.params > 0) {
+    const { input, output } = d.linear;
+    return calc(
+      [
+        "并行生成门控与上投影",
+        `同一 ${input} 维输入分别通过两组投影矩阵映射到 ${output} 维，供下一步激活门控使用。`,
+        `gate = Wgate x${a.mlpBias ? " + bgate" : ""}, up = Wup x${a.mlpBias ? " + bup" : ""}`,
+      ],
+      [
+        "参数分解",
+        a.mlpBias
+          ? "包含门控与上投影两张矩阵及各自输出偏置。"
+          : "包含门控与上投影两张无偏置矩阵。",
+        `N = 2 × ${input} × ${output}${a.mlpBias ? ` + 2 × ${output}` : ""}`,
+      ],
+    );
+  }
+  if (id === "q-proj" && m.gemma && d.linear)
+    return calc(
+      [
+        "线性投影并拆分查询头",
+        `将 ${d.linear.input} 维输入线性映射到 ${d.linear.output} 维，重排为 ${m.heads} 个查询头。`,
+        "Qraw = reshape(Wq x)",
+      ],
+      [
+        "头内 RMSNorm 与位置旋转",
+        "沿每头最后一维做带可学习增益的 RMSNorm；局部层全维旋转，全局层按配置比例做部分 RoPE。",
+        "Q = RoPE(RMSNorm(Qraw, γq))",
+      ],
+    );
+  if (
+    id === "q-proj" &&
+    a &&
+    p &&
+    !a.kvRank &&
+    ["attention", "dsa"].includes(p.kind) &&
+    d.linear &&
+    a.qkNorm !== "none"
+  ) {
+    const { input, output } = d.linear;
+    const normParams = a.type.startsWith("muse_")
+      ? 0
+      : a.qkNorm === "head"
+        ? p.headDim
+        : output;
+    return calc(
+      [
+        "线性投影查询向量",
+        `每个 token 从 ${input} 维投影到 ${output} 维，并拆分为 ${p.heads} 个查询头（每头 ${p.headDim} 维）。`,
+        `Qraw = Linear_q(x)${a.attentionBias ? " (with bias)" : ""}`,
+      ],
+      [
+        "查询归一化与位置编码",
+        `${a.qkNorm === "head" ? `在每头 ${p.headDim} 维上共享一组 Q-Norm 增益` : `在完整 ${output} 维查询投影上应用归一化`}${normParams ? `（+${normParams} 参数）` : ""}，${p.nope ? "该层为 NoPE 不施加旋转。" : "随后施加 RoPE 相位旋转。"}`,
+        p.nope ? "Q = QNorm(Qraw)" : "Q = RoPE(QNorm(Qraw))",
+      ],
+    );
+  }
+  if (id === "out-proj" && p?.kind === "csa" && a) {
+    const groups = Number(a.text.o_groups) || 1,
+      outRank = Number(a.text.o_lora_rank) || 0;
+    return calc(
+      [
+        "分组低秩压缩",
+        `将 ${p.heads} 个查询头的上下文均分为 ${groups} 组，每组独立投影到秩 ${outRank}。`,
+        "u_g = Wo_a[g] · context_g",
+      ],
+      [
+        "拼接并投回主干",
+        `拼接全部组的 ${groups * outRank} 维瓶颈向量，再线性映射回 ${m.hidden} 维。`,
+        `output = Wo_b · concat(u₁, …, u_${groups})`,
+      ],
+    );
+  }
+  if (
+    id === "out-proj" &&
+    a &&
+    p &&
+    d.linear &&
+    (p.gated ||
+      catalogLayerSink(a, p) ||
+      (a.type === "glm4_moe" && a.attentionBias))
+  ) {
+    const { input, output } = d.linear;
+    return calc(
+      ...(p.gated
+        ? [
+            [
+              "计算注意力输出门",
+              "从层输入投影门控系数，在投回残差流前对注意力上下文做逐头或逐通道调制。",
+              "gated_context = gate(x) ⊙ context",
+            ] as Step,
+          ]
+        : []),
+      [
+        "线性映射回隐藏空间",
+        `将 ${input} 维上下文向量乘以输出矩阵得到 ${output} 维残差更新${catalogLayerSink(a, p) ? `（节点参数同时计入 ${p.heads} 个 attention sink 参数）` : ""}。`,
+        p.gated
+          ? "output = Wout · gated_context"
+          : "output = Wout · context",
+      ],
+    );
+  }
   if (d.residual && !d.residualMix && !/mHC|Special/.test(d.title))
     return calc(
       ["保留旁路", "把进入子层的原始表示传到合并处。"],

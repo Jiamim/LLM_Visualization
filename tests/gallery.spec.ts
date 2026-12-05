@@ -37,11 +37,11 @@ test("orders every card by its release date and keeps its technical sources avai
   expect(newest).toEqual([...newest].sort().reverse());
   await expect(cards.first()).toHaveAttribute(
     "data-gallery-id",
-    "amazon-ergo-1-1t-a55b",
+    "minimax-m4-2-74t-a66b",
   );
   await expect(
-    cards.first().getByRole("link", { name: "NoPE", exact: true }),
-  ).toHaveAttribute("href", /nope\/$/);
+    cards.first().getByRole("link", { name: "QK-Norm", exact: true }),
+  ).toHaveAttribute("href", /qk-norm\/$/);
   await page.getByLabel("按发布日期排序").selectOption("oldest");
   expect(await dates()).toEqual([...newest].sort());
   await expect(cards.first()).toHaveAttribute(
@@ -218,4 +218,29 @@ test("loads the December models with their real mixer, expert and vision branche
   await expect(page.locator('[data-id="vision-merge"]')).toContainText(
     "32 × 2560",
   );
+});
+
+test("December additions expose the report-only MSA2 and the published Prelude checkpoint", async ({
+  page,
+}) => {
+  await load(page, "MiniMax M4");
+  await expect(page.locator(".stats-strip").first()).toContainText("2.74T");
+  await page.getByLabel("选择 Transformer 层").selectOption("2");
+  await page.locator(".tree-item").filter({ hasText: "混合算子" }).click();
+  await expect(page.locator('[data-id="lookahead-source"]')).toBeAttached();
+  await expect(page.locator('[data-id="sparse-indexer"]')).toContainText(
+    "MSA2",
+  );
+  await page
+    .getByRole("combobox", { name: "多模态输入" })
+    .selectOption("video");
+  await expect(page.getByTestId("media-positions")).toContainText("视觉 32");
+  await page.getByRole("button", { name: "视觉编码器", exact: true }).click();
+  await expect(page.locator('[data-id="spatial-merge"]')).toContainText(
+    "32 × 7168",
+  );
+  await load(page, "OpenEuroLLM Prelude");
+  await expect(page.locator("h1")).toContainText("OpenEuroLLM Prelude");
+  await expect(page.locator(".stats-strip").first()).toContainText("9.09B");
+  await expect(page.locator('[data-id="decoder"]')).toContainText("36");
 });

@@ -54,7 +54,7 @@ import {
 } from "lucide-react";
 import ModuleNode from "./components/ModuleNode";
 import CanvasTools from "./components/CanvasTools";
-import Inspector from "./components/Inspector";
+import Inspector, { type SelectedEdgeMeta } from "./components/Inspector";
 import SidePanel, { useMediaQuery } from "./components/SidePanel";
 import {
   NODE_WIDTH,
@@ -224,6 +224,9 @@ export default function App() {
   const [importOpen, setImportOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [cacheOpen, setCacheOpen] = useState(false);
+  const [rawOpen, setRawOpen] = useState(false);
+  const [rawFullJson, setRawFullJson] = useState(false);
+  const [rawCopied, setRawCopied] = useState(false);
   const [demoOpen, setDemoOpen] = useState(
     () => new URLSearchParams(window.location.search).get("demo") === "1",
   );
@@ -273,6 +276,42 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [notice]);
   const rawDialog = useRef<HTMLDialogElement>(null);
+  const openRawDialog = useCallback(() => {
+    setRawFullJson(false);
+    setRawCopied(false);
+    setRawOpen(true);
+    rawDialog.current?.showModal();
+  }, []);
+  const closeRawDialog = useCallback(() => {
+    rawDialog.current?.close();
+    setRawOpen(false);
+  }, []);
+  const rawPreview = useMemo(() => {
+    if (!rawOpen) return { text: "", compacted: false };
+    let compacted = false;
+    const text = rawFullJson
+      ? JSON.stringify(model.raw, null, 2)
+      : JSON.stringify(
+          model.raw,
+          (key, value) => {
+            if (
+              key &&
+              value &&
+              typeof value === "object" &&
+              !Array.isArray(value)
+            ) {
+              const size = Object.keys(value).length;
+              if (size > 512) {
+                compacted = true;
+                return `<映射表共 ${size.toLocaleString("en-US")} 项，默认折叠；可展开或下载完整配置>`;
+              }
+            }
+            return value;
+          },
+          2,
+        );
+    return { text, compacted };
+  }, [rawOpen, rawFullJson, model.raw]);
   const canvasRef = useRef<HTMLDivElement>(null);
   const focusTarget = useRef<string | null>(null);
   const manualViewport = useRef(false);
@@ -345,6 +384,7 @@ export default function App() {
     [model, scenario],
   );
   const counts = useMemo(() => parameterCounts(model), [model]);
+  const reportTotal = model.catalog?.type === "minimax_m4_report" ? Number(model.raw.reported_total_parameters) : undefined;
   const memory = useMemo(
     () => memoryEstimates(model, scenario),
     [model, scenario],
@@ -604,11 +644,26 @@ export default function App() {
     }
   }, [step, playbackNodes.length]);
 
+  const resolvedSelectedId = useMemo(() => {
+    if (selectedId === null || selectedEdgeId !== null) return selectedId;
+    if (graph.nodes.some((node) => !node.data.frame && node.id === selectedId))
+      return selectedId;
+    return (
+      viewStages[0]?.anchor ??
+      graph.nodes.find((node) => !node.data.frame)?.id ??
+      null
+    );
+  }, [graph.nodes, selectedId, selectedEdgeId, viewStages]);
+
+  useEffect(() => {
+    if (resolvedSelectedId !== selectedId) setSelectedId(resolvedSelectedId);
+  }, [resolvedSelectedId, selectedId]);
+
   const nodes = useMemo(
     () =>
       graph.nodes.map((node) => ({
         ...node,
-        selected: node.id === (activeId ?? selectedId),
+        selected: node.id === (activeId ?? resolvedSelectedId),
         data: {
           ...node.data,
           active: node.id === activeId,
@@ -617,7 +672,7 @@ export default function App() {
             : undefined,
         },
       })),
-    [graph.nodes, selectedId, activeId, navigate],
+    [graph.nodes, resolvedSelectedId, activeId, navigate],
   );
   const edges = useMemo(
     () =>
@@ -648,11 +703,80 @@ export default function App() {
       reducedMotion,
     ],
   );
+  useEffect(() => {
+    if (demoOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        if (document.querySelector("dialog[open]:not(.panel-dialog)")) return;
+        event.preventDefault();
+        setGalleryOpen(true);
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) ||
+          target.isContentEditable)
+      )
+        return;
+      if (document.querySelector("dialog[open]")) return;
+      if (
+        (event.key === "[" || event.key === "]") &&
+        ["layer", "attention", "mlp", "ple", "engram"].includes(view) &&
+        model.layers > 1
+      ) {
+        const delta = event.key === "]" ? 1 : -1;
+        let next = layerIndex;
+        if (view === "engram" && model.deepseek?.engramLayers.length) {
+          const list = model.deepseek.engramLayers;
+          const pos = list.indexOf(layerIndex);
+          const idx = Math.max(
+            0,
+            Math.min(list.length - 1, (pos < 0 ? 0 : pos) + delta),
+          );
+          next = list[idx];
+        } else {
+          next = Math.max(0, Math.min(model.layers - 1, layerIndex + delta));
+        }
+        if (next !== layerIndex) {
+          event.preventDefault();
+          manualViewport.current = false;
+          focusTarget.current = null;
+          setStageIndex(0);
+          setLayerIndex(next);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [demoOpen, view, model, layerIndex]);
+
   const inspected =
-    graph.nodes.find((node) => node.id === (activeId ?? selectedId))?.data ??
-    null;
-  const selectedEdge = graph.edges.find((edge) => edge.id === selectedEdgeId)
-    ?.data?.tensor as Tensor | undefined;
+    graph.nodes.find((node) => node.id === (activeId ?? resolvedSelectedId))
+      ?.data ?? null;
+  const selectedEdgeObj = graph.edges.find(
+    (edge) => edge.id === selectedEdgeId,
+  );
+  const selectedEdge = selectedEdgeObj?.data?.tensor as Tensor | undefined;
+  const selectedEdgeMeta: SelectedEdgeMeta | undefined = selectedEdgeObj
+    ? {
+        sourceTitle:
+          graph.nodes.find((n) => n.id === selectedEdgeObj.source)?.data
+            .title ?? selectedEdgeObj.source,
+        targetTitle:
+          graph.nodes.find((n) => n.id === selectedEdgeObj.target)?.data
+            .title ?? selectedEdgeObj.target,
+        residual: Boolean(selectedEdgeObj.data?.residual),
+        shared: Boolean(selectedEdgeObj.data?.shared),
+        optional: Boolean(selectedEdgeObj.data?.optional),
+        route:
+          typeof selectedEdgeObj.data?.route === "string"
+            ? selectedEdgeObj.data.route
+            : undefined,
+      }
+    : undefined;
   const focusNode = (node: ModuleNodeType) => {
     if (displayMode !== "graph") return;
     manualViewport.current = false;
@@ -676,7 +800,7 @@ export default function App() {
     focusNode(node);
   };
   const focusSelected = () => {
-    const node = nodes.find((n) => n.id === (activeId ?? selectedId));
+    const node = nodes.find((n) => n.id === (activeId ?? resolvedSelectedId));
     if (node) focusNode(node);
     else void fitView({ padding: 0.2, duration: motion });
   };
@@ -749,7 +873,7 @@ export default function App() {
   };
   const tensorCanvasProps = {
     graph,
-    selectedId,
+    selectedId: resolvedSelectedId,
     activeId,
     selectedEdgeId,
     symbolic,
@@ -790,8 +914,8 @@ export default function App() {
               : model.deepseek
                 ? "DeepSeek V4.1 CED static logical graph. Unique global KV owners; local SWA; optional bounded replay approximation. Last-position float32 logits. No runtime routing simulation."
                 : "Static logical shapes; not a runtime trace. Full uncropped KV cache. All sequence logits. Inference mode.",
-        parameters: counts,
-        memoryEstimates: memory,
+        parameters: reportTotal ? {...counts,total:reportTotal,knownLanguageSubtotal:counts.total,reportedActive:model.raw.reported_active_parameters,totalSource:"technical-report"} : counts,
+        memoryEstimates: reportTotal ? {...memory,logits:model.vocab ? memory.logits : null,weightScope:"known language weights only"} : memory,
         cache,
         nodes: graph.nodes,
         edges: graph.edges,
@@ -924,6 +1048,7 @@ export default function App() {
           </button>
           <button
             className="secondary-button library-button"
+            title="搜索或切换模型 (Ctrl/⌘ + K)"
             onClick={() => setGalleryOpen(true)}
           >
             <BookOpen size={15} />
@@ -948,7 +1073,9 @@ export default function App() {
           <CircleHelp size={17} />
           <p>
             <strong>从总览到每一次矩阵乘法。</strong>{" "}
-            点选模块自动聚焦；点击模块右上角箭头或双击展开。拖动画布、滚轮缩放；点击连线查看张量。左侧调整输入，顶部播放数据流。
+            点选模块自动聚焦；点击模块右上角箭头或双击展开。拖动画布、滚轮缩放；点击连线查看张量。按{" "}
+            <code>Ctrl/⌘+K</code> 快速检索模型，单层视图按 <code>[</code> /{" "}
+            <code>]</code> 切换上/下一层。
           </p>
           <button
             className="icon-button"
@@ -1154,18 +1281,25 @@ export default function App() {
                   </button>
                 </div>
               </div>
-              <label className="layer-picker">
+              <label className="layer-picker" title="在层内视图可按 [ / ] 快速切换上/下一层">
                 查看层
                 <select
                   aria-label="选择 Transformer 层"
                   value={layerIndex}
                   onChange={(e) => {
+                    const nextLayer = Number(e.target.value);
                     manualViewport.current = false;
                     focusTarget.current = null;
                     setStageIndex(0);
-                    setLayerIndex(Number(e.target.value));
-                    if (["overview", "encoder", "decoder"].includes(view))
-                      navigate("layer");
+                    setLayerIndex(nextLayer);
+                    if (
+                      ["overview", "architecture", "encoder", "decoder"].includes(
+                        view,
+                      ) ||
+                      (view === "engram" &&
+                        !model.deepseek?.engramLayers.includes(nextLayer))
+                    )
+                      navigate("layer", nextLayer);
                   }}
                 >
                   {Array.from({ length: model.layers }, (_, i) => (
@@ -1504,7 +1638,7 @@ export default function App() {
               <p>无需 GPU，无需加载权重。</p>
               <button
                 className="text-button"
-                onClick={() => rawDialog.current?.showModal()}
+                onClick={openRawDialog}
               >
                 <Code2 size={14} />
                 查看原始配置
@@ -1531,7 +1665,7 @@ export default function App() {
             </div>
             <button
               className="secondary-button config-button"
-              onClick={() => rawDialog.current?.showModal()}
+              onClick={openRawDialog}
             >
               <FileJson size={15} />
               config.json
@@ -1600,12 +1734,13 @@ export default function App() {
               <p>
                 {model.omni
                   ? "权重与 KV 小计仅含 Thinker 语言主干。"
+                  : reportTotal ? "报告给出整模 2.74T、每文本 token 激活约 66B。模块参数与浮点内存只累计已知结构。"
                   : model.mediaProfile ? "配置级估算仅含语言主干；编码器与生成器按接口展示。"
                   : model.catalog.special
                     ? "含专用算子的接口级展示；未知内部参数/缓存不视作零。"
                     : "参数与缓存为逻辑结构估算；未执行模型推理。"}
               </p>
-              <button onClick={() => rawDialog.current?.showModal()}>
+              <button onClick={openRawDialog}>
                 范围说明
               </button>
             </div>
@@ -1613,18 +1748,18 @@ export default function App() {
           <div className="stats-strip">
             <div className="stat">
               <span>
-                {model.omni
+                {reportTotal ? "全模型参数" : model.omni
                   ? "Thinker 权重估算"
                   : model.catalog
                     ? "主干权重估算"
                     : model.deepseek || model.gemma
                       ? "全部逻辑参数"
                       : "模型参数"}{" "}
-                <span className="stat-hint">推导</span>
+                <span className="stat-hint">{reportTotal ? "报告" : "推导"}</span>
               </span>
               <strong>
                 {model.catalog ? "≈ " : ""}
-                {compactNumber(counts.total)}
+                {reportTotal ? `${reportTotal / 1e12}T` : compactNumber(counts.total)}
                 <small>params</small>
               </strong>
             </div>
@@ -1658,7 +1793,7 @@ export default function App() {
             >
               <span>
                 {model.catalog
-                  ? "主干浮点估算"
+                  ? reportTotal ? "已知主干权重小计" : "主干浮点估算"
                   : model.deepseek || model.gemma
                     ? "浮点等效权重"
                     : "权重内存"}{" "}
@@ -2255,7 +2390,7 @@ export default function App() {
               </span>
             )}
             <span>
-              输出 logits <b>{formatBytes(memory.logits)}</b>
+              输出 logits <b>{model.vocab ? formatBytes(memory.logits) : "词表未披露"}</b>
             </span>
             <span title="不包含临时激活、运行时工作区与框架开销">
               逻辑大小 · {scenario.dtype}
@@ -2270,14 +2405,15 @@ export default function App() {
         >
           <Inspector
             data={inspected}
-            nodeId={activeId ?? selectedId ?? ""}
+            nodeId={activeId ?? resolvedSelectedId ?? ""}
             model={model}
             scenario={scenario}
             view={view}
             selectedEdge={selectedEdge}
+            selectedEdgeMeta={selectedEdgeMeta}
             onDrill={(next) => navigate(next, inspected?.layerIndex)}
             onClose={() => setInspectorOpen(false)}
-            selectionKey={`${source}-${view}-${layerIndex}-${selectedEdgeId ?? activeId ?? selectedId}`}
+            selectionKey={`${source}-${view}-${layerIndex}-${selectedEdgeId ?? activeId ?? resolvedSelectedId}`}
           />
         </SidePanel>
       </div>
@@ -2290,7 +2426,7 @@ export default function App() {
           {model.warnings.length > 0 ? (
             <button
               className="footer-warning"
-              onClick={() => rawDialog.current?.showModal()}
+              onClick={openRawDialog}
             >
               查看 {model.warnings.length} 条配置说明
             </button>
@@ -2356,8 +2492,9 @@ export default function App() {
         ref={rawDialog}
         className="raw-dialog"
         aria-labelledby="raw-title"
+        onClose={() => setRawOpen(false)}
         onClick={(e) => {
-          if (e.target === rawDialog.current) rawDialog.current?.close();
+          if (e.target === rawDialog.current) closeRawDialog();
         }}
       >
         <div className="raw-dialog-header">
@@ -2368,75 +2505,107 @@ export default function App() {
           <button
             className="icon-button"
             aria-label="关闭原始配置"
-            onClick={() => rawDialog.current?.close()}
+            onClick={closeRawDialog}
           >
             <X size={19} />
           </button>
         </div>
-        <div className="raw-dialog-content">
-          <p className="raw-source">{source}</p>
-          {model.warnings.map((warning, i) => (
-            <p className="warning-message" key={i}>
-              {warning}
+        {rawOpen && (
+          <div className="raw-dialog-content">
+            <p className="raw-source">{source}</p>
+            {model.warnings.map((warning, i) => (
+              <p className="warning-message" key={i}>
+                {warning}
+              </p>
+            ))}
+            <p className="config-method-note">
+              {model.catalog
+                ? "画廊主干结构适配：层级与逻辑接口来自所选配置，通用结构估算不是完整权重验证。专用算子/媒体/辅助头的范围见上方说明。"
+                : model.gemma
+                  ? "Gemma 4 E 系列专用适配器：两类 KV 共享、PLE 和局部/全局 head_dim 按配置推导。总参数含媒体编码器；本次持久 KV 与 attention 可见长度分别计算。"
+                  : model.deepseek
+                    ? "DeepSeek V4.1 专用适配器。全局 KV 按来源层去重；主 LM Head 使用最后位置 float32 logits。浮点逻辑内存不等于量化文件大小或峰值显存。"
+                    : `使用标准 ${model.family} 架构适配器推导，展示完整未裁剪缓存与全部位置 logits。`}
             </p>
-          ))}
-          <p className="config-method-note">
-            {model.catalog
-              ? "画廊主干结构适配：层级与逻辑接口来自所选配置，通用结构估算不是完整权重验证。专用算子/媒体/辅助头的范围见上方说明。"
-              : model.gemma
-                ? "Gemma 4 E 系列专用适配器：两类 KV 共享、PLE 和局部/全局 head_dim 按配置推导。总参数含媒体编码器；本次持久 KV 与 attention 可见长度分别计算。"
-                : model.deepseek
-                  ? "DeepSeek V4.1 专用适配器。全局 KV 按来源层去重；主 LM Head 使用最后位置 float32 logits。浮点逻辑内存不等于量化文件大小或峰值显存。"
-                  : `使用标准 ${model.family} 架构适配器推导，展示完整未裁剪缓存与全部位置 logits。`}
-          </p>
-          {dsParams && (
-            <dl className="config-details">
-              {[
-                ["CED 主干", dsParams.backbone],
-                ["Engram", dsParams.engram],
-                ["视觉路径", dsParams.vision],
-                ["DSpark 独立权重", dsParams.draft],
-                ["合计", dsParams.total],
-              ].map(([label, value]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{formatNumber(value as number)}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          {gmParams && (
-            <dl className="config-details gemma-parameter-breakdown">
-              {[
-                ["文本参数（含 PLE）", gmParams.text],
-                ["其中主 embedding", gmParams.embedding],
-                ["其中 PLE 表", gmParams.pleTable],
-                ["其中 PLE 输入投影", gmParams.pleProjection],
-                ["视觉（含投影）", gmParams.vision],
-                ["音频（含投影）", gmParams.audio],
-                ["合计", gmParams.total],
-              ].map(([label, value]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{formatNumber(value as number)}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          <pre>{JSON.stringify(model.raw, null, 2)}</pre>
-        </div>
+            {dsParams && (
+              <dl className="config-details">
+                {[
+                  ["CED 主干", dsParams.backbone],
+                  ["Engram", dsParams.engram],
+                  ["视觉路径", dsParams.vision],
+                  ["DSpark 独立权重", dsParams.draft],
+                  ["合计", dsParams.total],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{formatNumber(value as number)}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {gmParams && (
+              <dl className="config-details gemma-parameter-breakdown">
+                {[
+                  ["文本参数（含 PLE）", gmParams.text],
+                  ["其中主 embedding", gmParams.embedding],
+                  ["其中 PLE 表", gmParams.pleTable],
+                  ["其中 PLE 输入投影", gmParams.pleProjection],
+                  ["视觉（含投影）", gmParams.vision],
+                  ["音频（含投影）", gmParams.audio],
+                  ["合计", gmParams.total],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{formatNumber(value as number)}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {rawPreview.compacted && (
+              <p className="warning-message">
+                配置包含超大映射表，已默认折叠以保持流畅。
+                <button
+                  className="text-button"
+                  onClick={() => setRawFullJson(true)}
+                >
+                  展开完整 JSON
+                </button>
+              </p>
+            )}
+            <pre>{rawPreview.text}</pre>
+          </div>
+        )}
         <div className="raw-dialog-footer">
-          <button
-            className="secondary-button"
-            onClick={() => downloadJSON(model.raw, "config.json")}
-          >
-            <Download size={15} />
-            下载配置
-          </button>
+          <div className="raw-dialog-actions">
+            <button
+              className="secondary-button"
+              onClick={() => downloadJSON(model.raw, "config.json")}
+            >
+              <Download size={15} />
+              下载配置
+            </button>
+            <button
+              className="secondary-button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(
+                    JSON.stringify(model.raw, null, 2),
+                  );
+                  setRawCopied(true);
+                  window.setTimeout(() => setRawCopied(false), 2000);
+                } catch {
+                  setRawCopied(false);
+                }
+              }}
+            >
+              <Check size={15} />
+              {rawCopied ? "已复制" : "复制配置"}
+            </button>
+          </div>
           <button
             className="primary-button"
             onClick={() => {
-              rawDialog.current?.close();
+              closeRawDialog();
               setImportOpen(true);
             }}
           >

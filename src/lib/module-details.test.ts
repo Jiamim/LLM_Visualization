@@ -3,6 +3,7 @@ import { loadLibraryModel, modelLibrary } from "../data/model-library";
 import { buildGraph, type ModelGraph, type View } from "./graph";
 import { layerSignature } from "./architecture";
 import { parameterSummary } from "./module-details";
+import { dimensionNames } from "./presentation";
 import type { ModelConfig, Scenario, Tensor } from "./model";
 import {
   defaultMediaScenario,
@@ -66,6 +67,18 @@ function inspect(g: ModelGraph) {
       !parameterSummary(d).value
     )
       throw Error(`Incomplete module: ${id} (${d.title})`);
+    if (
+      !d.drill &&
+      d.category !== "input" &&
+      !(d.calculation && d.calculation.steps.length > 0)
+    )
+      throw Error(`Missing step calculation on leaf module: ${id} (${d.title})`);
+    for (const tensor of [...d.inputs, ...d.outputs]) {
+      for (const symbol of tensor.symbols) {
+        if (!(symbol in dimensionNames))
+          throw Error(`Missing dimension key explanation for "${symbol}" on ${id}`);
+      }
+    }
     for (const field of [
       d.subtitle,
       d.description,
@@ -162,6 +175,28 @@ it("partitions Qwen3-Omni media weights using the upstream layer shapes", async 
   expect(overview.find((n) => n.id === "speech")!.data.params).toBe(
     speech.reduce((a, b) => a + b, 0),
   );
+  expect(
+    get("speech").every((n) => (n.data.calculation?.steps.length ?? 0) > 0),
+  ).toBe(true);
+
+  const { model: ds } = await loadLibraryModel({
+    entryId: "deepseek-v4-1-flash",
+    variantId: "gallery",
+  });
+  for (const [view, ids] of [
+    ["attention", ["local-kv", "global-kv", "indexer", "o-group"]],
+    ["mlp", ["expert-up", "expert-down", "shared-expert"]],
+    ["dspark", ["draft-project"]],
+  ] as const) {
+    const graph = buildGraph(ds, prefill, view, 20);
+    for (const targetId of ids) {
+      expect(
+        graph.nodes.find((n) => n.id === targetId)?.data.calculation?.steps
+          .length ?? 0,
+        `${view}/${targetId}`,
+      ).toBeGreaterThan(0);
+    }
+  }
 });
 
 describe("hyper-connection calculations", () => {

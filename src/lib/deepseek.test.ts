@@ -257,6 +257,14 @@ describe("DeepSeek parameters and graph", () => {
         (n) => n.id === "global-kv",
       )?.data.params,
     ).toBe(0);
+    const engram = buildGraph(model, prefill, "engram", 1);
+    const gateIncoming = engram.edges.filter((e) => e.target === "engram-gate");
+    expect(gateIncoming).toHaveLength(3);
+    expect(gateIncoming.some((e) => e.source === "engram-stream" && e.data?.residual)).toBe(true);
+    expect(gateIncoming.filter((e) => e.source === "engram-project")).toHaveLength(2);
+    expect(engram.nodes.reduce((sum, n) => sum + n.data.params, 0)).toBe(
+      deepseekParameters(model).layers[1].engram,
+    );
   });
 });
 

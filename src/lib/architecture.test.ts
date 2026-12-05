@@ -102,6 +102,27 @@ describe("folded complete architecture", () => {
     expect(output.data.inputs).toHaveLength(3);
     expect(output.data.formula).toContain("residual + attention");
   });
+  it("preserves full vs shared DSA sparse-indexer cycles in layer signatures", async () => {
+    const { model } = await loadLibraryModel({
+      entryId: "glm-5-2",
+      variantId: "gallery",
+    });
+    expect(layerSignature(model, 2)).not.toBe(layerSignature(model, 3));
+    expect(
+      buildGraph(model, scenario, "attention", 2).nodes.find(
+        (n) => n.id === "sparse-indexer",
+      )?.data.title,
+    ).toBe("Sparse Index Selection");
+    expect(
+      buildGraph(model, scenario, "attention", 3).nodes.find(
+        (n) => n.id === "sparse-indexer",
+      )?.data.title,
+    ).toBe("Reuse Sparse Indices");
+    const arch = buildGraph(model, scenario, "architecture", 0);
+    expect(arch.sections!.some((s) => s.period === 4 && s.repeat > 1)).toBe(
+      true,
+    );
+  });
   it.each(modelLibrary)(
     "$id folds all layers with valid residuals, topology and shapes",
     async (entry) => {

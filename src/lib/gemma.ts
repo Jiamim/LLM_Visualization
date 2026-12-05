@@ -340,7 +340,7 @@ export function gemmaShapes(m: ModelConfig, s: Scenario, index: number) {
     logits: [b, q, m.vocab],
   };
 }
-export function gemmaParameters(m: ModelConfig) {
+function computeGemmaParameters(m: ModelConfig) {
   const g = m.gemma!,
     h = m.hidden;
   const layers = Array.from({ length: m.layers }, (_, index) => {
@@ -425,6 +425,17 @@ export function gemmaParameters(m: ModelConfig) {
     total: text + vision + audio,
     nonEmbeddingText: text - embedding - pleTable,
   };
+}
+const gemmaParamsCache = new WeakMap<
+  ModelConfig,
+  { architecture: string; result: ReturnType<typeof computeGemmaParameters> }
+>();
+export function gemmaParameters(m: ModelConfig) {
+  const cached = gemmaParamsCache.get(m);
+  if (cached && cached.architecture === m.architecture) return cached.result;
+  const result = computeGemmaParameters(m);
+  gemmaParamsCache.set(m, { architecture: m.architecture, result });
+  return result;
 }
 export function gemmaMemory(m: ModelConfig, s: Scenario) {
   const size = s.dtype === "float32" ? 4 : 2,

@@ -353,10 +353,32 @@ export function hasLMHead(model: ModelConfig): boolean {
   return model.architecture.endsWith("ForCausalLM");
 }
 
+interface StandardParams {
+  qProj: number;
+  kProj: number;
+  vProj: number;
+  oProj: number;
+  attention: number;
+  gateProj: number;
+  upProj: number;
+  downProj: number;
+  mlp: number;
+  layer: number;
+  embedding: number;
+  lmHead: number;
+  total: number;
+}
+const standardParamsCache = new WeakMap<
+  ModelConfig,
+  { architecture: string; result: StandardParams }
+>();
+
 export function parameterCounts(m: ModelConfig) {
   if (m.catalog) return catalogParameters(m);
   if (m.gemma) return gemmaParameters(m);
   if (m.deepseek) return deepseekParameters(m);
+  const cached = standardParamsCache.get(m);
+  if (cached && cached.architecture === m.architecture) return cached.result;
   const q = m.heads * m.headDim;
   const kv = m.kvHeads * m.headDim;
   const qProj = m.hidden * q + (m.qkvBias ? q : 0);
@@ -375,7 +397,7 @@ export function parameterCounts(m: ModelConfig) {
   const lmHead = hasLMHead(m) ? embedding : 0;
   const total =
     embedding + m.layers * layer + m.hidden + (m.tiedEmbeddings ? 0 : lmHead);
-  return {
+  const result = {
     qProj,
     kProj,
     vProj,
@@ -390,6 +412,8 @@ export function parameterCounts(m: ModelConfig) {
     lmHead,
     total,
   };
+  standardParamsCache.set(m, { architecture: m.architecture, result });
+  return result;
 }
 
 export function validateScenario(s: Scenario): void {

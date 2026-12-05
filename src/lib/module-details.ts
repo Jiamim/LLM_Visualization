@@ -78,10 +78,16 @@ export function completeModuleDetails(
       node.id === "lm-head" &&
       d.outputs[0]?.name === "logits" &&
       !m.gemma
-    )
+    ) {
+      const outScale =
+        typeof m.catalog?.text.output_multiplier_scale === "number" &&
+        m.catalog.text.output_multiplier_scale !== 1
+          ? `${m.catalog.text.output_multiplier_scale} × `
+          : "";
       d.formula = m.catalog?.softcap
-        ? "logits = cap × tanh(Linear(hidden) / cap)"
-        : "logits = Linear(hidden)";
+        ? `logits = cap × tanh(${outScale}Linear(hidden) / cap)`
+        : `logits = ${outScale}Linear(hidden)`;
+    }
     else if (boundary)
       d.formula = `输入边界 → ${d.outputs.map((t) => t.name).join(", ")}`;
     else if (
@@ -116,7 +122,19 @@ export function completeModuleDetails(
       "投影输入 / 输出宽度",
       `${formatNumber(d.linear.input)} → ${formatNumber(d.linear.output)}`,
     ]);
-  if (d.attention && m.catalog?.profiles[d.layerIndex ?? 0]?.kind !== "delta") {
+  if (
+    d.attention &&
+    ![
+      "delta",
+      "kda",
+      "lightning",
+      "mamba",
+      "mamba3",
+      "mlstm",
+      "conv",
+      "ffn",
+    ].includes(m.catalog?.profiles[d.layerIndex ?? 0]?.kind ?? "")
+  ) {
     extra.push(
       [
         "查询 / 可见键长度",
@@ -125,7 +143,7 @@ export function completeModuleDetails(
       ["查询 / KV 头", `${d.attention.heads} / ${d.attention.kvHeads}`],
     );
   }
-  if (node.id === "embedding" && d.params === m.vocab * m.hidden)
+  if (node.id === "embedding" && m.vocab > 0 && d.params === m.vocab * m.hidden)
     extra.push([
       "嵌入表权重",
       `${formatNumber(m.vocab)} × ${formatNumber(m.hidden)}`,

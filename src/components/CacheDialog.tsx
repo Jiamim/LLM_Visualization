@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Database, X } from "lucide-react";
 import {
   cacheKindLabels,
@@ -11,6 +11,49 @@ import {
   type ModelConfig,
   type Scenario,
 } from "../lib/model";
+
+function CacheNumberField({
+  label,
+  min,
+  value,
+  onChange,
+}: {
+  label: string;
+  min: number;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => setDraft(String(value)), [value]);
+  const valid =
+    /^\d+$/.test(draft) &&
+    Number.isSafeInteger(Number(draft)) &&
+    Number(draft) >= min;
+  return (
+    <label>
+      {label}
+      <input
+        type="number"
+        min={min}
+        step="1"
+        aria-label={`缓存${label}`}
+        aria-invalid={!valid}
+        value={draft}
+        onChange={(e) => {
+          const next = e.target.value;
+          setDraft(next);
+          if (
+            /^\d+$/.test(next) &&
+            Number.isSafeInteger(Number(next)) &&
+            Number(next) >= min
+          )
+            onChange(Number(next));
+        }}
+        onBlur={() => setDraft(String(value))}
+      />
+    </label>
+  );
+}
 
 export default function CacheDialog({
   model,
@@ -80,21 +123,13 @@ export default function CacheDialog({
             { key: "past", label: "历史 token P", min: 0 },
           ] as const
         ).map(({ key, label, min }) => (
-          <label key={key}>
-            {label}
-            <input
-              type="number"
-              min={min}
-              step="1"
-              aria-label={`缓存${label}`}
-              value={scenario[key]}
-              onChange={(e) => {
-                const n = Number(e.target.value);
-                if (e.target.value && Number.isSafeInteger(n) && n >= min)
-                  onChange({ [key]: n });
-              }}
-            />
-          </label>
+          <CacheNumberField
+            key={key}
+            label={label}
+            min={min}
+            value={scenario[key]}
+            onChange={(n) => onChange({ [key]: n })}
+          />
         ))}
         <label>
           缓存逻辑精度

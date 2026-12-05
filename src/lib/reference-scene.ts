@@ -87,11 +87,11 @@ export function referenceVisual(
     d.linear?.output ?? tensor?.shape.at(-1) ?? inputWidth,
   );
   const headTensor = [...d.outputs, ...d.inputs].find((t) =>
-    t.symbols.some((s) => /^(Nq|Nkv|Nstate|Hq|Hkv)$/.test(s)),
+    t.symbols.some((s) => /^(Nq|Nkv|Nstate|Hq|Hkv|Nsignal)$/.test(s)),
   );
   const headAxis =
     headTensor?.symbols.findIndex((s) =>
-      /^(Nq|Nkv|Nstate|Hq|Hkv)$/.test(s),
+      /^(Nq|Nkv|Nstate|Hq|Hkv|Nsignal)$/.test(s),
     ) ?? -1;
   const heads = bounded(
     d.attention?.heads ??
@@ -134,6 +134,7 @@ export function referenceVisual(
         "kda",
         "lightning",
         "mamba",
+        "mamba3",
         "conv",
         "mlstm",
         "gdla",

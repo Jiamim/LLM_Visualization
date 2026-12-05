@@ -110,7 +110,7 @@ export function parseDemoTrace(text: string, model: ModelConfig): DemoTrace {
     t.text.length <= 200 &&
     Number.isInteger(t.id) &&
     t.id >= 0 &&
-    t.id < model.vocab;
+    (model.vocab ? t.id < model.vocab : Number.isSafeInteger(t.id));
   if (
     !Array.isArray(data.prompt) ||
     data.prompt.length !== s.promptTokens ||

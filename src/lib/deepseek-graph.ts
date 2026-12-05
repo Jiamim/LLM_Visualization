@@ -297,12 +297,19 @@ export function buildDeepseekGraph(
     });
     edge("input", "embedding", ids);
     edge("embedding", "expand", all);
+    const encFinal = t(
+      "encoder_final",
+      [b, s.sequence, m.hidden],
+      ["B", "S", "H"],
+      "从最终 mHC 残差流经 pre-mix / norm 取得边界隐藏状态。",
+    );
+    const decMainKV = t("decoder_main_kv", [b, total, m.headDim], ["B", "T", "D"]);
     add("encoder", 0, 660, {
       title: "Causal Encoder",
       subtitle: `Layer 0 – ${d.encoderLayers - 1}`,
       category: "block",
       inputs: [enc],
-      outputs: [enc],
+      outputs: [enc, encFinal],
       params: p.layerTotals
         .slice(0, d.encoderLayers)
         .reduce((a, b) => a + b, 0),
@@ -323,30 +330,19 @@ export function buildDeepseekGraph(
       title: "Encoder → Global KV",
       subtitle: `Projection owned by Layer ${d.encoderLayers}`,
       category: "attention",
-      inputs: [t("encoder_final", [b, s.sequence, m.hidden], ["B", "S", "H"])],
-      outputs: [t("decoder_main_kv", [b, total, m.headDim], ["B", "T", "D"])],
+      inputs: [encFinal],
+      outputs: [decMainKV],
       drill: "cache",
       badge: "shared across decoder",
       description:
         "Decoder 首个 Full 层从 Encoder 最终隐藏状态生成全局 KV 与索引 K，后续 Decoder 层复用。各 Decoder 层仍独立生成本地 SWA KV。",
     });
-    edge(
-      "encoder",
-      "ced-kv",
-      t(
-        "encoder_final",
-        [b, s.sequence, m.hidden],
-        ["B", "S", "H"],
-        "从最终 mHC 残差流经 pre-mix / norm 取得边界隐藏状态。",
-      ),
-      "shared",
-      "final encoder states",
-    );
+    edge("encoder", "ced-kv", encFinal, "shared", "final encoder states");
     add("decoder", 0, 880, {
       title: "CED Decoder",
       subtitle: `Layer ${d.encoderLayers} – ${m.layers - 1}`,
       category: "block",
-      inputs: [enc],
+      inputs: [enc, decMainKV],
       outputs: [dec],
       params: p.layerTotals.slice(d.encoderLayers).reduce((a, b) => a + b, 0),
       drill: "decoder",
@@ -360,13 +356,7 @@ export function buildDeepseekGraph(
           : "参考实现对全部本次 token 运行 Decoder；全球 KV 共用 Encoder 边界缓存，Top-K 按来源分组复用。",
     });
     edge("encoder", "decoder", enc);
-    edge(
-      "ced-kv",
-      "decoder",
-      t("decoder_main_kv", [b, total, m.headDim], ["B", "T", "D"]),
-      "shared",
-      "shared global KV",
-    );
+    edge("ced-kv", "decoder", decMainKV, "shared", "shared global KV");
     add("collapse", 0, 1100, {
       title: "mHC Collapse + Norm",
       calculation:hyperCalculation(m,"single-pass","collapseNorm"),
@@ -1283,50 +1273,48 @@ export function buildDeepseekGraph(
         "稀疏索引嵌入表，仅查询命中的行；参数总量与本次激活大小不同。",
     });
     edge("ngram-hash", "engram-table", eh);
+    const engramStream = t(
+      "stream",
+      [b, s.sequence, d.hc, m.hidden],
+      ["B", "S", "HC", "H"],
+    );
+    const memoryKeys = t(
+      "memory_keys",
+      [b, s.sequence, d.hc, m.hidden],
+      ["B", "S", "HC", "H"],
+    );
+    const memoryValue = t(
+      "memory_value",
+      [b, s.sequence, m.hidden],
+      ["B", "S", "H"],
+    );
     add("engram-project", 0, 660, {
       title: "Memory Key / Value",
       subtitle: "HC keys + shared value",
       category: "embedding",
       inputs: [look],
-      outputs: [
-        t(
-          "memory_keys",
-          [b, s.sequence, d.hc, m.hidden],
-          ["B", "S", "HC", "H"],
-        ),
-        t("memory_value", [b, s.sequence, m.hidden], ["B", "S", "H"]),
-      ],
+      outputs: [memoryKeys, memoryValue],
       params: cols * d.engramDim * m.hidden * (d.hc + 1),
       description:
         "将拼接的 n-gram embedding 投影成每条残差流的 key 与单一共享 value。",
     });
     edge("engram-table", "engram-project", look);
+    boundary("engram-stream", 430, 660, "mHC Residual Stream", engramStream);
     add("engram-gate", 0, 880, {
       title: "Gated Memory Injection",
       subtitle: "Normalized dot → signed sqrt → sigmoid",
       category: "operation",
-      inputs: [
-        t("stream", [b, s.sequence, d.hc, m.hidden], ["B", "S", "HC", "H"]),
-        t(
-          "memory_keys",
-          [b, s.sequence, d.hc, m.hidden],
-          ["B", "S", "HC", "H"],
-        ),
-        t("memory_value", [b, s.sequence, m.hidden], ["B", "S", "H"]),
-      ],
-      outputs: [
-        t("stream", [b, s.sequence, d.hc, m.hidden], ["B", "S", "HC", "H"]),
-      ],
+      residualMix: true,
+      inputs: [engramStream, memoryKeys, memoryValue],
+      outputs: [engramStream],
       params: 2 * d.hc * m.hidden,
       description:
         "对每个 token、每条 HC 流计算 gate，按 image mask 屏蔽图像位置，再将共享 value 加入残差。",
       formula: "stream + gate[...,None] × memory_value[...,None,:]",
     });
-    edge(
-      "engram-project",
-      "engram-gate",
-      t("memory_keys", [b, s.sequence, d.hc, m.hidden], ["B", "S", "HC", "H"]),
-    );
+    edge("engram-project", "engram-gate", memoryKeys);
+    edge("engram-project", "engram-gate", memoryValue, "shared", "shared value");
+    edge("engram-stream", "engram-gate", engramStream, "residual");
   } else if (view === "dspark") {
     const l = d.draftBlock,
       main = t(

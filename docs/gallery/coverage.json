@@ -2439,5 +2439,39 @@
       "attention": 8
     },
     "notes": []
+  },
+  {
+    "id": "openeurollm-prelude-9b",
+    "name": "OpenEuroLLM Prelude (9B)",
+    "repo": "openeurollm/prelude-base",
+    "configUrl": "https://huggingface.co/openeurollm/prelude-base/blob/e0166e2f7bfdf83eec5c46f8004dd65c30003bb8/config.json",
+    "sourceNote": null,
+    "kind": "qwen3",
+    "scope": "specialized",
+    "parametersVerified": true,
+    "partialParameters": false,
+    "partialCache": false,
+    "blocks": 36,
+    "mix": null,
+    "notes": []
+  },
+  {
+    "id": "minimax-m4-2-74t-a66b",
+    "name": "MiniMax M4 (2.74T-A66B)",
+    "repo": "MiniMax-AI/MiniMax-M4",
+    "configUrl": "https://github.com/MiniMax-AI/MiniMax-M4/blob/d9eb072eccf724f68ad96c53d0a57cd887d4843c/docs/MiniMax_M4_Technical_Report.pdf",
+    "sourceNote": "技术报告派生。2.74T 总参数、66B 激活参数为官方报告值。词表大小、前四层稠密 FFN 宽度、归一化 ε 与完整权重未公开；这些权重和临时缓存不计入结构小计。",
+    "kind": "minimax_m4_report",
+    "scope": "language-backbone",
+    "parametersVerified": false,
+    "partialParameters": true,
+    "partialCache": true,
+    "blocks": 68,
+    "mix": {
+      "msa2": 68
+    },
+    "notes": [
+      "技术报告派生。2.74T 总参数、66B 激活参数为官方报告值。词表大小、前四层稠密 FFN 宽度、归一化 ε 与完整权重未公开；这些权重和临时缓存不计入结构小计。"
+    ]
   }
 ]

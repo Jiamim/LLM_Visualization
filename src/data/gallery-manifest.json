@@ -1,7 +1,7 @@
 {
-  "snapshotDate": "2026-12-02",
+  "snapshotDate": "2026-12-04",
   "source": "https://sebastianraschka.com/llm-architecture-gallery/",
-  "count": 138,
+  "count": 140,
   "techniqueUrls": {
     "RMSNorm": "https://sebastianraschka.com/llms-from-scratch/ch04/09_rmsnorm/",
     "Hybrid Attention": "https://sebastianraschka.com/llm-architecture-gallery/hybrid-attention/",
@@ -5090,6 +5090,78 @@
       "configUrl": "https://huggingface.co/allenai/DR-Tulu2-4B/blob/bde87918a2252548660c1ed7cdb46bc87fc341d9/config.json",
       "modelType": "qwen3_5",
       "sourceNote": "配置保留视觉分支。MTP 字段为 1，发布权重索引未列出 MTP 参数；语言主干和视觉编码器分别统计。"
+    },
+    {
+      "id": "openeurollm-prelude-9b",
+      "name": "OpenEuroLLM Prelude (9B)",
+      "company": "OpenEuroLLM",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-openeurollm-prelude-9b",
+      "releaseDate": "2026-12-02",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/openeurollm-prelude-9b/",
+      "techniques": [
+        "RMSNorm",
+        "GQA",
+        "QK-Norm",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "36 层 Qwen3 稠密解码器使用 GQA（32 个查询头、8 个 KV 头）、QK-Norm 与 SwiGLU。隐藏宽度 4,096、前馈宽度 12,288，262,145 行词表的输入与输出权重独立。",
+      "configUrls": [
+        "https://huggingface.co/openeurollm/prelude-base/blob/main/config.json"
+      ],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://openeurollm.eu/blog/prelude-announcement"
+        }
+      ],
+      "attention": "GQA with 32 query heads, 8 KV heads, and QK-Norm",
+      "decoder": "Dense",
+      "layerMix": "36 GQA",
+      "context": "262,144",
+      "scale": "9.095B total",
+      "repo": "openeurollm/prelude-base",
+      "configPath": "openeurollm-prelude-9b.json",
+      "error": null,
+      "revision": "e0166e2f7bfdf83eec5c46f8004dd65c30003bb8",
+      "configUrl": "https://huggingface.co/openeurollm/prelude-base/blob/e0166e2f7bfdf83eec5c46f8004dd65c30003bb8/config.json",
+      "modelType": "qwen3"
+    },
+    {
+      "id": "minimax-m4-2-74t-a66b",
+      "name": "MiniMax M4 (2.74T-A66B)",
+      "company": "MiniMax",
+      "gallery": "https://sebastianraschka.com/llm-architecture-gallery/#card-minimax-m4-2-74t-a66b",
+      "releaseDate": "2026-12-03",
+      "factSheetUrl": "https://sebastianraschka.com/llm-architecture-gallery/models/minimax-m4-2-74t-a66b/",
+      "techniques": [
+        "RMSNorm",
+        "MoE",
+        "GQA",
+        "QK-Norm",
+        "RoPE",
+        "SiLU"
+      ],
+      "technicalSummary": "68 层均用 MSA2。128 个查询头共用一份 KV，索引每 4 个位置池化一次，每次最多选 128 个 16-token 块。前 4 层为稠密前馈，后 64 层的文本 token 采用 384 选 4 加共享专家。支持图像和视频。",
+      "configUrls": [],
+      "primaryLinks": [
+        {
+          "text": "Tech report",
+          "url": "https://github.com/MiniMax-AI/MiniMax-M4/blob/main/docs/MiniMax_M4_Technical_Report.pdf"
+        }
+      ],
+      "attention": "MiniMax Sparse Attention 2 (MSA2) with shared-KV MQA and a pooled index",
+      "decoder": "Sparse MoE",
+      "layerMix": "68 MSA2; 4 dense FFN + 64 MoE",
+      "context": "24K native (1M with YaRN)",
+      "scale": "2.74T total, 66B active (2.4% active)",
+      "repo": "MiniMax-AI/MiniMax-M4",
+      "configPath": "minimax-m4-2-74t-a66b.json",
+      "error": null,
+      "revision": "d9eb072eccf724f68ad96c53d0a57cd887d4843c",
+      "configUrl": "https://github.com/MiniMax-AI/MiniMax-M4/blob/d9eb072eccf724f68ad96c53d0a57cd887d4843c/docs/MiniMax_M4_Technical_Report.pdf",
+      "modelType": "minimax_m4_report",
+      "sourceNote": "技术报告派生。2.74T 总参数、66B 激活参数为官方报告值。词表大小、前四层稠密 FFN 宽度、归一化 ε 与完整权重未公开；这些权重和临时缓存不计入结构小计。"
     }
   ]
 }

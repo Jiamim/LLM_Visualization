@@ -1,37 +1,56 @@
 import type { ModelConfig, Scenario } from "./model";
 import { buildGraph, type ModelGraph, type ModuleNode } from "./graph";
+import { layerSignature } from "./architecture";
 import type { DemoEvent } from "./inference-demo";
 import { demoGraph } from "./inference-demo";
 import { categories } from "./presentation";
-import { REFERENCE_LAYER_HEIGHT, referenceVisual } from "./reference-scene";
+import { REFERENCE_LAYER_HEIGHT, referenceVisual, type ReferenceVisual } from "./reference-scene";
+
+interface WorldLayerPart {
+  id: string;
+  title: string;
+  color: string;
+  residual: boolean;
+  visual: ReferenceVisual;
+}
 
 export function demoWorldLayers(model: ModelConfig) {
-  return Array.from({ length: model.layers }, (_, index) => ({
-    parts: buildGraph(
-      model,
-      { batch: 1, sequence: 1, past: 0, dtype: model.dtype },
-      "layer",
+  const partsBySignature = new Map<string, WorldLayerPart[]>();
+  const baseScenario: Scenario = {
+    batch: 1,
+    sequence: 1,
+    past: 0,
+    dtype: model.dtype,
+  };
+  return Array.from({ length: model.layers }, (_, index) => {
+    const signature = layerSignature(model, index);
+    let parts = partsBySignature.get(signature);
+    if (!parts) {
+      parts = buildGraph(model, baseScenario, "layer", index)
+        .nodes.filter((n) => n.data.category !== "input" && !n.data.frame)
+        .map((n) => ({
+          id: n.id,
+          title: n.data.title,
+          color: n.data.residual
+            ? "#a77343"
+            : categories[n.data.category].color,
+          residual: !!n.data.residual,
+          visual: referenceVisual(n, model),
+        }));
+      partsBySignature.set(signature, parts);
+    }
+    return {
+      parts,
       index,
-    )
-      .nodes.filter((n) => n.data.category !== "input" && !n.data.frame)
-      .map((n) => ({
-        id: n.id,
-        title: n.data.title,
-        color: n.data.residual
-          ? "#a77343"
-          : categories[n.data.category].color,
-        residual: !!n.data.residual,
-        visual: referenceVisual(n, model),
-      })),
-    index,
-    label: model.deepseek
-      ? `${index < model.deepseek.encoderLayers ? "Encoder" : "Decoder"} L${index}`
-      : `Layer ${index + 1}`,
-    color:
-      categories[
-        model.catalog?.profiles[index].kind === "ffn" ? "mlp" : "block"
-      ].color,
-  }));
+      label: model.deepseek
+        ? `${index < model.deepseek.encoderLayers ? "Encoder" : "Decoder"} L${index}`
+        : `Layer ${index + 1}`,
+      color:
+        categories[
+          model.catalog?.profiles[index].kind === "ffn" ? "mlp" : "block"
+        ].color,
+    };
+  });
 }
 /** Persistent layer: attention, MLP and residuals coexist while the cursor advances. */
 export function buildDemoWorld(

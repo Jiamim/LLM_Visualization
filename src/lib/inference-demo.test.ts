@@ -138,6 +138,24 @@ describe("example inference state machine", () => {
         Array.from({ length: model.layers }, (_, i) => i),
       );
     }
+    for (const entryId of ["glm-5-2", "glm-5-4", "deepseek-v4-1-flash"]) {
+      const { model } = await loadLibraryModel({
+        entryId,
+        variantId: "gallery",
+      });
+      const s = demoScenario(settings, 1, "bfloat16"),
+        plan = buildDemoPlan(model, s);
+      for (const sampleEvent of [
+        plan.find((e) => e.layer === 0 && e.view === "layer")!,
+        plan.find((e) => e.layer === model.layers - 1 && e.view === "layer")!,
+        plan.find((e) => e.layer === Math.min(54, model.layers - 1) && e.view === "attention")!,
+      ]) {
+        const expectedTitle = demoGraph(model, s, sampleEvent).nodes.find(
+          (n) => n.id === sampleEvent.nodeId,
+        )?.data.title;
+        expect(sampleEvent.title).toBe(expectedTitle);
+      }
+    }
   });
   it("validates demo bounds without silently exceeding model context", () => {
     const m = normalizeConfig(qwen25);

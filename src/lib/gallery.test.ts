@@ -12,9 +12,9 @@ const scenario: Scenario = {
   dtype: "bfloat16",
 };
 describe("Gallery catalog snapshot", () => {
-  it("has every one of the 138 distinct source cards", () => {
-    expect(galleryModels).toHaveLength(138);
-    expect(new Set(galleryModels.map((m) => m.id)).size).toBe(138);
+  it("has every one of the 140 distinct source cards", () => {
+    expect(galleryModels).toHaveLength(140);
+    expect(new Set(galleryModels.map((m) => m.id)).size).toBe(140);
   });
   it.each(galleryModels)(
     "$id loads and builds all language-backbone views",
@@ -365,5 +365,173 @@ describe("December 2 gallery additions", () => {
       optional: true,
       active: false,
     });
+  });
+  it("resolves hybrid window patterns, non-MLA DSA, per-layer rotary factors and checkpoint norms", async () => {
+    const gemma3 = await loadCard("gemma-3-27b");
+    expect(
+      gemma3.catalog!.profiles.filter((p) => p.window === 1024),
+    ).toHaveLength(52);
+    expect(
+      gemma3.catalog!.profiles.filter((p) => p.window === null),
+    ).toHaveLength(10);
+
+    const motif = await loadCard("motif-3-beta");
+    expect(
+      motif.catalog!.profiles.filter((p) => p.window === 128),
+    ).toHaveLength(39);
+    expect(
+      motif.catalog!.profiles.filter((p) => p.window === null),
+    ).toHaveLength(14);
+    expect(motif.catalog!.profiles[52].window).toBeNull();
+
+    const naive = await loadCard("naive-n0-5-flash-309b");
+    expect(naive.catalog!.profiles.filter((p) => p.kind === "dsa")).toHaveLength(
+      9,
+    );
+    expect(
+      naive.catalog!.profiles.filter(
+        (p) => p.kind === "attention" && p.window === 128,
+      ),
+    ).toHaveLength(39);
+    expect(
+      buildGraph(naive, scenario, "attention", 1).nodes.find(
+        (n) => n.id === "attention-core",
+      )?.data.details,
+    ).toContainEqual(["sink", "true"]);
+    expect(
+      buildGraph(naive, scenario, "attention", 0).nodes.find(
+        (n) => n.id === "sparse-indexer",
+      )?.data.subtitle,
+    ).toBe("Configured budget 2048");
+    expect(
+      buildGraph(naive, scenario, "attention", 0).nodes.find(
+        (n) => n.id === "attention-core",
+      )?.data.details,
+    ).toContainEqual(["sink", "false"]);
+
+    const step5 = await loadCard("step-5-preview-600b");
+    expect(
+      buildGraph(step5, scenario, "attention", 0).nodes.find(
+        (n) => n.id === "q-proj",
+      )?.data.details,
+    ).toContainEqual(["每头旋转通道 / 全部通道", "192 / 192"]);
+    expect(
+      buildGraph(step5, scenario, "attention", 3).nodes.find(
+        (n) => n.id === "q-proj",
+      )?.data.details,
+    ).toContainEqual(["每头旋转通道 / 全部通道", "64 / 192"]);
+    expect(
+      buildGraph(step5, scenario, "attention", 3).nodes.find(
+        (n) => n.id === "sparse-indexer",
+      )?.data.subtitle,
+    ).toBe("Configured budget 512");
+
+    const grok = await loadCard("grok-2-5-270b");
+    expect(grok.catalog!.embeddingScale).toBeCloseTo(90.509668, 5);
+    expect(
+      buildGraph(grok, scenario, "overview", 0).nodes.find(
+        (n) => n.id === "lm-head",
+      )?.data.details,
+    ).toContainEqual(["输出缩放", "0.5"]);
+
+    const olala = await loadCard("olala-v1-0-mini-7a1b");
+    expect(olala.normEps).toBe(1e-6);
+    expect(olala.catalog!.finalNorm).toBe(false);
+    expect(
+      buildGraph(olala, scenario, "overview", 0).nodes.some(
+        (n) => n.id === "final-norm",
+      ),
+    ).toBe(false);
+
+    const mimo = await loadCard("xiaomi-mimo-v2-6-flash-rl-309b");
+    expect(mimo.normEps).toBe(1e-6);
+
+    const m2 = await loadCard("minimax-m2-230b");
+    expect(m2.catalog!.mtp).toBe(3);
+
+    const m3 = await loadCard("minimax-m3-428b");
+    expect(m3.catalog!.mtp).toBe(7);
+  });
+});
+
+describe("December 4 gallery additions", () => {
+  it("matches Prelude's published weight header, full GQA and long-context config", async () => {
+    const m = await loadCard("openeurollm-prelude-9b");
+    expect(m).toMatchObject({
+      family: "qwen3",
+      layers: 36,
+      hidden: 4096,
+      intermediate: 12288,
+      heads: 32,
+      kvHeads: 8,
+      vocab: 262145,
+      tiedEmbeddings: false,
+      qkNorm: true,
+      maxPosition: 262144,
+    });
+    expect(parameterCounts(m).total).toBe(9_093_567_488);
+    expect(cacheReport(m, scenario).nextKvBytes).toBe(144 * 1024);
+  });
+  it("models MSA2 lookahead, single-copy KV, block budgets and undisclosed widths", async () => {
+    const m = await loadCard("minimax-m4-2-74t-a66b"),
+      a = m.catalog!;
+    expect(a.profiles.filter((p) => p.kind === "msa2")).toHaveLength(68);
+    expect(a.profiles.filter((p) => p.moe).map((p) => p.index)).toEqual(
+      Array.from({ length: 64 }, (_, i) => i + 4),
+    );
+    expect(m.gallery?.sourceNote).toContain("技术报告派生");
+    const ctx = { ...scenario, sequence: 1, past: 4095 };
+    const attn = buildGraph(m, ctx, "attention", 2);
+    const get = (id: string) => attn.nodes.find((n) => n.id === id)!.data;
+    expect(get("sparse-indexer").inputs[0].name).toBe("lookahead_residual");
+    expect(get("sparse-indexer").outputs.at(-1)?.shape).toEqual([1, 1, 128]);
+    expect(
+      buildGraph(m, ctx, "attention", 1).nodes.some(
+        (n) => n.id === "lookahead-source",
+      ),
+    ).toBe(false);
+    expect(get("kv-proj").outputs[0].shape).toEqual([1, 4096, 256]);
+    expect(get("attention-core").outputs[0].shape).toEqual([1, 1, 128 * 192]);
+    expect(catalogState(m, ctx, a.profiles[0]).map((t) => t.shape)).toEqual([
+      [1, 4096, 256],
+      [1, 1024, 128],
+    ]);
+    expect(cacheReport(m, ctx).kvBytes).toBe(4096 * 39_168);
+    expect(cacheReport(m, { ...ctx, past: 4094 }).nextKvBytes).toBe(
+      68 * (256 + 128) * 2,
+    );
+    expect(
+      buildGraph(m, ctx, "mlp", 0).nodes.at(-1)!.data.parameterStatus,
+    ).toBe("unknown");
+    const head = buildGraph(m, ctx, "overview", 0).nodes.find(
+      (n) => n.id === "lm-head",
+    )!.data;
+    expect(head.outputs).toEqual([]);
+    expect(head.parameterStatus).toBe("unknown");
+  });
+  it("groups M4 video into frame pairs with a boundary pair per compressed frame", async () => {
+    const m = await loadCard("minimax-m4-2-74t-a66b");
+    const s = updateMediaScenario(m, scenario, {
+      media: { ...defaultMediaScenario, input: "video", frames: 5 },
+    });
+    expect(s.sequence).toBe(128 + 48 + 6);
+    const tower = buildGraph(m, s, "vision", 0);
+    expect(tower.nodes.at(-1)?.data.outputs[0].shape).toEqual([1, 48, 7168]);
+    expect(
+      tower.nodes.find((n) => n.id === "temporal-patch")?.data.params,
+    ).toBe(2 * 14 * 14 * 3 * 1280);
+    const route = buildGraph(m, s, "overview", 0).edges.find(
+      (e) => e.source === "vision" && e.target === "media-fusion",
+    )!;
+    expect(route.data).toMatchObject({ active: true, optional: true });
+    const decode = buildGraph(
+      m,
+      { ...s, sequence: 1, past: s.sequence },
+      "overview",
+      0,
+    );
+    expect(
+      decode.edges.find((e) => e.id === route.id)?.data?.tensor,
+    ).toBeUndefined();
   });
 });

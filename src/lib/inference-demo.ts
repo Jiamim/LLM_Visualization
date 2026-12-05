@@ -1,5 +1,6 @@
 import { MarkerType } from "@xyflow/react";
 import { buildGraph, type ModelGraph, type View } from "./graph";
+import { layerSignature } from "./architecture";
 import { cacheReport } from "./cache";
 import { demoStepDuration } from "./demo-pacing";
 import { hasLMHead, type ModelConfig, type Scenario } from "./model";
@@ -151,67 +152,92 @@ export function demoSettingsValid(m: ModelConfig, s: DemoSettings): boolean {
       s.promptTokens + s.outputTokens - 1 <= m.maxPosition)
   );
 }
+interface LayerEventTemplate {
+  view: View;
+  nodeId: string;
+  segmentSuffix: string;
+  titleForLayer: (layer: number) => string;
+  category: string;
+  instance?: string;
+  durationMs: number;
+}
+
 /** Replay every real layer, using the adapter's ordering including residual and state operations. */
 export function buildDemoPlan(m: ModelConfig, s: Scenario): DemoEvent[] {
   const events: DemoEvent[] = [];
-  const append = (view: View, layer: number, loop = 0) => {
-    const graph = buildGraph(m, s, view, layer);
+  const layerTemplates = new Map<string, LayerEventTemplate[]>();
+  const getLayerTemplate = (layer: number): LayerEventTemplate[] => {
+    const profile = m.catalog?.profiles[layer];
+    const key = `${layerSignature(m, layer)}:${profile?.pass ? profile.weightLayer : ""}`;
+    const existing = layerTemplates.get(key);
+    if (existing) return existing;
+    const template: LayerEventTemplate[] = [];
+    const graph = buildGraph(m, s, "layer", layer);
+    const subGraphs = new Map<"attention" | "mlp", ModelGraph>();
     for (const node of graph.nodes) {
       if (node.data.inactive || node.data.frame) continue;
-      if (
-        view === "layer" &&
-        (node.data.drill === "attention" || node.data.drill === "mlp")
-      ) {
+      if (node.data.drill === "attention" || node.data.drill === "mlp") {
         const detailView = node.data.drill;
-        const detailed = buildGraph(m, s, detailView, layer);
-        for (const child of detailed.nodes)
-          if (!child.data.inactive && !child.data.frame)
-            events.push({
-              view: detailView,
-              layer,
-              nodeId: child.id,
-              segment: `${loop}:${layer}:${detailView}:${node.id}`,
-              title: child.data.title,
-              category: child.data.category,
-              loop,
-              instance: node.id,
-              durationMs: demoStepDuration(
-                { nodeId: child.id },
-                child.data,
-                "guided",
-              ),
-            });
+        let detailed = subGraphs.get(detailView);
+        if (!detailed) {
+          detailed = buildGraph(m, s, detailView, layer);
+          subGraphs.set(detailView, detailed);
+        }
+        for (const child of detailed.nodes) {
+          if (child.data.inactive || child.data.frame) continue;
+          const childTitle = child.data.title;
+          template.push({
+            view: detailView,
+            nodeId: child.id,
+            segmentSuffix: `${detailView}:${node.id}`,
+            titleForLayer: () => childTitle,
+            category: child.data.category,
+            instance: node.id,
+            durationMs: demoStepDuration(
+              { nodeId: child.id },
+              child.data,
+              "guided",
+            ),
+          });
+        }
         // Return to the layer graph before its residual merge.
-        events.push({
-          view,
-          layer,
+        const returnTitle = node.data.title;
+        template.push({
+          view: "layer",
           nodeId: node.id,
-          segment: `${loop}:${layer}:return:${node.id}`,
+          segmentSuffix: `return:${node.id}`,
+          titleForLayer: () => returnTitle,
+          category: node.data.category,
           durationMs: demoStepDuration(
             { nodeId: node.id },
             node.data,
             "guided",
           ),
-          title: node.data.title,
-          category: node.data.category,
-          loop,
         });
-      } else
-        events.push({
-          view,
-          layer,
+      } else {
+        const rawTitle = node.data.title;
+        const match =
+          node.id === "block-input" || node.id === "layer-input"
+            ? /^(.*Layer )\d+( Input)?$/.exec(rawTitle)
+            : null;
+        template.push({
+          view: "layer",
           nodeId: node.id,
-          segment: `${loop}:${layer}:${view}`,
+          segmentSuffix: "layer",
+          titleForLayer: match
+            ? (l: number) => `${match[1]}${l}${match[2] ?? ""}`
+            : () => rawTitle,
+          category: node.data.category,
           durationMs: demoStepDuration(
             { nodeId: node.id },
             node.data,
             "guided",
           ),
-          title: node.data.title,
-          category: node.data.category,
-          loop,
         });
+      }
     }
+    layerTemplates.set(key, template);
+    return template;
   };
   const overview = buildGraph(m, s, "overview", 0),
     loops = m.catalog?.loops ?? 1;
@@ -229,7 +255,22 @@ export function buildDemoPlan(m: ModelConfig, s: Scenario): DemoEvent[] {
           : m.layers;
       for (let loop = 0; loop < loops; loop++)
         for (let layer = start; layer < end; layer++) {
-          append("layer", layer, loop);
+          const template = getLayerTemplate(layer);
+          for (const step of template) {
+            events.push({
+              view: step.view,
+              layer,
+              nodeId: step.nodeId,
+              segment: `${loop}:${layer}:${step.segmentSuffix}`,
+              title: step.titleForLayer(layer),
+              category: step.category,
+              loop,
+              ...(step.instance !== undefined
+                ? { instance: step.instance }
+                : {}),
+              durationMs: step.durationMs,
+            });
+          }
           if (events.length) events[events.length - 1].isLayerEnd = true;
         }
     } else
@@ -298,6 +339,7 @@ export function demoGraph(
     symbols: ["B", "1"],
     dtype: "int64" as const,
   };
+  const logits = m.vocab ? [tensor] : [];
   const base = {
     subtitle: "教学示例",
     path: "demo",
@@ -315,9 +357,9 @@ export function demoGraph(
         data: {
           ...base,
           title: "最后位置 logits",
-          inputs: [tensor],
-          outputs: [tensor],
-          description: "配置确定词表维度；未运行模型，不提供真实 logits。",
+          inputs: logits,
+          outputs: logits,
+          description: m.vocab ? "配置确定词表维度；未运行模型，不提供真实 logits。" : "报告未公开词表宽度，以符号 V 展示输出接口。",
           formula: "logits ∈ R^(1 × V)",
           order: 1,
         },
@@ -329,7 +371,7 @@ export function demoGraph(
         data: {
           ...base,
           title: "选择下一个示例 token",
-          inputs: [tensor],
+          inputs: logits,
           outputs: [scalar],
           description:
             "按照固定教学脚本追加占位 token；不是所选模型的生成结果，不展示虚构概率。",
@@ -345,7 +387,7 @@ export function demoGraph(
         target: "demo-sample",
         sourceHandle: "out",
         targetHandle: "in",
-        data: { tensor },
+        data: m.vocab ? { tensor } : {},
         markerEnd: { type: MarkerType.ArrowClosed, color: "#9277d7" },
       },
     ],

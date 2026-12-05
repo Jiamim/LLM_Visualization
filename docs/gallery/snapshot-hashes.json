@@ -964,5 +964,19 @@
     "sha256": "7548f759a63a7e3862396c600cbefc5f962715a93ca75d631347f358d316b38e",
     "source": "https://huggingface.co/allenai/DR-Tulu2-4B/blob/bde87918a2252548660c1ed7cdb46bc87fc341d9/config.json",
     "derived_or_compacted": false
+  },
+  {
+    "id": "openeurollm-prelude-9b",
+    "file": "openeurollm-prelude-9b.json",
+    "sha256": "78144856440cc3df776f7375f281161e8c64edd407d39acae64fc8145e33dc33",
+    "source": "https://huggingface.co/openeurollm/prelude-base/blob/e0166e2f7bfdf83eec5c46f8004dd65c30003bb8/config.json",
+    "derived_or_compacted": false
+  },
+  {
+    "id": "minimax-m4-2-74t-a66b",
+    "file": "minimax-m4-2-74t-a66b.json",
+    "sha256": "17ac5b5e26cfc122d06ea7ace328be861cbe0def9c863f5114dff61acd3fd4f3",
+    "source": "https://github.com/MiniMax-AI/MiniMax-M4/blob/d9eb072eccf724f68ad96c53d0a57cd887d4843c/docs/MiniMax_M4_Technical_Report.pdf",
+    "derived_or_compacted": true
   }
 ]

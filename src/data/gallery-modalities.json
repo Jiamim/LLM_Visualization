@@ -475,5 +475,16 @@
     ],
     "jointAV": false,
     "category": "vl"
+  },
+  "minimax-m4-2-74t-a66b": {
+    "inputs": [
+      "image",
+      "video"
+    ],
+    "outputs": [
+      "text"
+    ],
+    "jointAV": false,
+    "category": "vl"
   }
 }

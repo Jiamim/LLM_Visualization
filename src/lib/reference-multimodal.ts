@@ -235,7 +235,7 @@ export function referencePositions(p: MediaProfile, scene: MediaScenario) {
   const boundaries =
     scene.input === "text"
       ? 0
-      : qwen25
+      : p.family === "minimaxM4" ? 2 * (scene.input === "video" ? Math.ceil(scene.frames / temporal) : 1) : qwen25
         ? Number(visual) * 2 + Number(audio) * 2
         : scene.boundaryPositions;
   return {

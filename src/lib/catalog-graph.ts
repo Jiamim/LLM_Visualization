@@ -5,14 +5,17 @@ import type { ModelGraph, ModuleData, ModuleNode, View } from "./graph";
 import {
   catalogParameters,
   catalogLayerParams,
+  catalogLayerSink,
   catalogState,
   catalogAttentionParts,
+  catalogMixerParts,
   catalogMlpParts,
   externalMediaKeys,
 } from "./catalog";
 import { NODE_WIDTH, NODE_HEIGHT } from "./presentation";
 import { defaultOmniMedia, omniMediaLayout } from "./omni";
 import { qwenVisionWeights } from "./qwen-vision";
+import { msa2, msa2Weights } from "./minimax-m4";
 import { optionalEdge } from "./optional-edges";
 import { hyperKind, hyperName, hyperCalculation, hyperGateParams } from "./hyper-connections";
 import { defaultMediaScenario, modalityNames, referencePositions } from "./reference-multimodal";
@@ -46,6 +49,7 @@ export function buildCatalogGraph(
   if (!p) throw new Error("层编号越界。");
   const cp = catalogParameters(m),
     ap = catalogAttentionParts(m, p),
+    mxp = catalogMixerParts(m, p),
     mp = catalogMlpParts(m, p),
     b = s.batch,
     q = s.sequence,
@@ -152,6 +156,7 @@ export function buildCatalogGraph(
       outputs: [t],
     });
   const media = m.mediaProfile;
+  const isM4 = a.type === "minimax_m4_report";
   const hc = hyperKind(m);
   const hcLabel = hc && hyperName(hc);
   const hcScope: [string,string] = ["参数范围","超连接专用权重按此模块单列。画廊的语言主干估算未包含这部分权重。"];
@@ -166,7 +171,7 @@ export function buildCatalogGraph(
     ["V head dim", String(deltaHeads?.valueDim ?? p.valueDim)],
     [
       "position",
-      a.type === "qwen3_5_text" && p.kind === "delta" ? "无 RoPE（递归状态）" :
+      isM4 ? "语言序列一维 RoPE（含视觉占位），每头旋转 64 维" : a.type === "qwen3_5_text" && p.kind === "delta" ? "无 RoPE（递归状态）" :
       m.omni || media?.family==="qwen3VL" ? "Interleaved multimodal RoPE (T, H, W)" : media?.gridMerger ? "Multimodal RoPE (T, H, W)" : a.type.startsWith("inkling2")
         ? "learned relative bias"
         : a.type === "gpt2"
@@ -178,8 +183,18 @@ export function buildCatalogGraph(
     ["window", String(p.window ?? "full")],
     ["output gate", String(p.gated)],
   ];
-  if (p.kind === "attention" && !p.nope && typeof a.text.partial_rotary_factor === "number")
-    details.push(["每头旋转通道 / 全部通道", `${p.headDim * a.text.partial_rotary_factor} / ${p.headDim}`]);
+  const rotaryFactor = Array.isArray(a.text.partial_rotary_factors)
+    ? a.text.partial_rotary_factors[p.weightLayer ?? index]
+    : a.text.partial_rotary_factor;
+  if (
+    ["attention", "dsa", "cca", "gdla"].includes(p.kind) &&
+    !p.nope &&
+    typeof rotaryFactor === "number"
+  )
+    details.push([
+      "每头旋转通道 / 全部通道",
+      `${Math.round(p.headDim * rotaryFactor)} / ${p.headDim}`,
+    ]);
   const ergo = a.type === "ergo";
   const residualGate: Partial<ModuleData> = ergo ? {
     title:"逐通道残差门", residualMix:true, params:m.hidden, parameterStatus:"estimated",
@@ -196,8 +211,8 @@ export function buildCatalogGraph(
       outputs: [t],
       description: a.normName === "RMSNorm" ? "对每个 token 沿隐藏轴计算均方根，再逐维缩放。"
         : "对每个 token 沿隐藏轴减去均值、按方差归一化，再应用该模型的仿射参数。",
-      details: [["隐藏维度",String(m.hidden)],["ε",String(m.normEps)],["归一化位置",a.norm]],
-      formula: a.normName === "RMSNorm" ? "y = weight ⊙ x / sqrt(mean(x²) + ε)" : "y = affine((x − mean(x)) / sqrt(var(x) + ε))",
+      details: [["隐藏维度",String(m.hidden)],["ε",isM4 ? "报告未披露" : String(m.normEps)],["归一化位置",a.norm]],
+      formula: isM4 ? "y = (1 + weight) ⊙ x / sqrt(mean(x²) + ε)" : a.normName === "RMSNorm" ? "y = weight ⊙ x / sqrt(mean(x²) + ε)" : "y = affine((x − mean(x)) / sqrt(var(x) + ε))",
       params:
         m.hidden * (a.normName === "LayerNorm" && a.type === "gpt2" ? 2 : 1),
     });
@@ -231,9 +246,9 @@ export function buildCatalogGraph(
       layerIndex: prof.index,
       badge: prof.moe
         ? `shared width ${prof.sharedWidth}`
-        : `I=${prof.intermediate}`,
-      description: prof.moe ? `按路由分数为每个 token 选取 ${prof.topK} 个专家，分别计算前馈并加权合并。`
-        : `逐 token 通过宽度 ${prof.intermediate} 的前馈网络，将激活后的表示投影回 ${m.hidden} 维。`,
+        : prof.intermediate ? `I=${prof.intermediate}` : "中间宽度未披露",
+      description: prof.moe ? isM4 ? "文本位置每次选择 4 个路由专家，并叠加共享专家。视觉位置使用分块 expert-choice 路由。" : `按路由分数为每个 token 选取 ${prof.topK} 个专家，分别计算前馈并加权合并。`
+        : prof.intermediate ? `逐 token 通过宽度 ${prof.intermediate} 的前馈网络，将激活后的表示投影回 ${m.hidden} 维。` : "前四层使用稠密前馈网络，报告未披露其中间宽度。",
       formula: prof.moe ? "y = weighted_sum(selected_experts(x)) + shared_branch(x, if enabled)"
         : a.gatedMlp ? "y = down(activation(gate(x)) ⊙ up(x))" : "y = down(activation(up(x)))",
       details: [
@@ -242,6 +257,7 @@ export function buildCatalogGraph(
         ["expert input width", String(prof.expertHidden)],
         ["shared FFN width", String(prof.sharedWidth)],
       ],
+      ...(!prof.intermediate && !prof.moe ? {parameterStatus:"unknown" as const,subtitle:"Dense FFN",formula:"y = FFN(x)",details:[["层范围","L0–L3：报告仅披露稠密 FFN 的输入输出宽度。"] as [string,string]]}:{}),
     });
   if (view === "overview") {
     boundary("input", 0, 0, "Input Tokens", ids);
@@ -250,7 +266,7 @@ export function buildCatalogGraph(
       subtitle: a.tied ? "Tied with LM head" : "Vocabulary lookup",
       category: "embedding",
       inputs: [ids],
-      params: cp.embedding,
+      params: cp.embedding, parameterStatus:m.vocab ? "estimated" : "unknown",
       description: "按词表 ID 读取一行隐藏向量，并应用配置中的嵌入缩放系数。",
       details: [["嵌入缩放", String(a.embeddingScale)]],
     });
@@ -348,6 +364,7 @@ export function buildCatalogGraph(
             .join(" / "),
         ],
         ["repeat passes", String(a.loops)],
+        ...(isM4 ? [["统计范围","已知语言主干小计，未含稠密 FFN 等未披露项、词表和视觉分支。"] as [string,string]] : []),
       ],
     });
     if (!hc) edge(prev, "decoder", stream);
@@ -362,21 +379,31 @@ export function buildCatalogGraph(
       });
       edge("decoder","hc-collapse",stream);
     }
-    norm("final-norm", 0, hc ? 1100 : 880);
-    edge(hc?"hc-collapse":"decoder", "final-norm", hidden);
-    add("lm-head", 0, hc ? 1320 : 1100, {
+    const beforeHead = hc ? "hc-collapse" : "decoder";
+    if (a.finalNorm) {
+      norm("final-norm", 0, hc ? 1100 : 880);
+      edge(beforeHead, "final-norm", hidden);
+    }
+    const outScale =
+      typeof a.text.output_multiplier_scale === "number"
+        ? a.text.output_multiplier_scale
+        : null;
+    add("lm-head", 0, (hc ? 1100 : 880) + (a.finalNorm ? 220 : 0), {
       title: a.head ? "Language Model Head" : "Hidden States",
       subtitle: a.softcap
         ? `Logit softcap ${a.softcap}`
         : "Output projection",
       category: "output",
-      outputs: [
-        a.head ? tensor("logits", [b, q, m.vocab], ["B", "S", "V"]) : hidden,
-      ],
+      outputs: a.head && !m.vocab ? [] : [a.head ? tensor("logits", [b, q, m.vocab], ["B", "S", "V"]) : hidden],
       params: cp.lmHead,
-      description: `展示完整 S 位置的逻辑 logits，不采用生成器 last-token 优化。${a.tied ? "权重与 Embedding 共享，总量只计一次。" : ""}`,
+      parameterStatus: !m.vocab ? "unknown" : "estimated",
+      details:
+        outScale !== null && outScale !== 1
+          ? [["输出缩放", String(outScale)]]
+          : [],
+      description: !m.vocab ? "将隐藏状态投影到词表，逻辑输出为 [B,S,V]。报告未公开 V，参数量和字节数未核算。" : `展示完整 S 位置的逻辑 logits，不采用生成器 last-token 优化。${a.tied ? "权重与 Embedding 共享，总量只计一次。" : ""}`,
     });
-    edge("final-norm", "lm-head");
+    edge(a.finalNorm ? "final-norm" : beforeHead, "lm-head");
     if(media) for(const [i,modality] of media.outputs.filter(x=>x!=="text").entries()){
       add("generate-"+modality,420+i*360,1100,{title:modalityNames[modality]+"生成接口",category:"output",inputs:[hidden],outputs:[],
         subtitle:media.family==="q25omni"?"Talker → Token2Wav":"生成路径",drill:modality==="audio"?"speech":"image-generation",description:"展开查看此检查点的生成步骤、数据流与输出表示。"});
@@ -420,6 +447,78 @@ export function buildCatalogGraph(
     edge("condition","talker",hidden);
     for(const [source,target,label] of [["talker","dit","语音单元"],["dit","vocoder","声学特征"]])
       edges.push({id:source+"-"+target,source,target,type:"smoothstep",sourceHandle:"out",targetHandle:"in",label});
+  } else if (view === "vision" && positions && isM4) {
+    const count = positions.visual,
+      patches = count * 4;
+    const pixels = tensor(
+      "rgb_patch_pairs",
+      [b, patches, 1176],
+      ["B", "Npatch", "Dpatch"],
+    );
+    const visual = tensor(
+      "visual_hidden",
+      [b, patches, 1280],
+      ["B", "Npatch", "Hv"],
+    );
+    const projected = tensor(
+      "projected_patches",
+      [b, patches, m.hidden],
+      ["B", "Npatch", "H"],
+    );
+    const output = tensor(
+      "vision_interface",
+      [b, count, m.hidden],
+      ["B", "Nvisual", "H"],
+    );
+    boundary("visual-input", 0, 0, "双帧 RGB Patch", pixels);
+    add("temporal-patch", 0, 220, {
+      title: "2 × 14 × 14 时空投影",
+      category: "embedding",
+      inputs: [pixels],
+      outputs: [visual],
+      params: 1176 * 1280,
+      description:
+        "静态图像复制成两帧；视频按相邻两帧分组，末尾缺帧时复制末帧。用无偏置线性投影嵌入 RGB patch。",
+      formula: "v = W · vec(RGB[2,14,14])",
+    });
+    add("segment-vit", 0, 440, {
+      title: "MiniMax ViT · 分段双向注意力",
+      category: "block",
+      inputs: [visual],
+      outputs: [visual],
+      description:
+        "32 层 ViT-H 在段内进行跨帧注意力。每段最多含 4 个压缩帧，每个 80 维头沿时间、高度和宽度各旋转 26 维，另 2 维保持原值。",
+      details: [
+        ["视觉主干", "约 631M 参数（报告）"],
+        ["位置表示", "三轴 RoPE，无 CLS 与绝对位置表"],
+      ],
+    });
+    add("patch-project", 0, 660, {
+      title: "逐 Patch 语言投影",
+      category: "embedding",
+      inputs: [visual],
+      outputs: [projected],
+      description: "先将每个视觉 patch 独立映射到语言宽度。",
+      formula: "zᵢ = MLPproj(hᵢ)，激活函数为 GELU",
+    });
+    add("spatial-merge", 0, 880, {
+      title: "2 × 2 空间合并",
+      category: "embedding",
+      inputs: [projected],
+      outputs: [output],
+      description:
+        "每四个相邻 patch 投影向量按空间顺序拼接，以第二个 GELU MLP 生成一个语言侧视觉 token。",
+      formula: "e = MLPmerge(concat(z₁,z₂,z₃,z₄))",
+    });
+    edge("visual-input", "temporal-patch", pixels);
+    edge("temporal-patch", "segment-vit", visual);
+    edge("segment-vit", "patch-project", visual);
+    edge("patch-project", "spatial-merge", projected);
+    if (!count || s.past)
+      for (const { data } of nodes) {
+        data.inactive = true;
+        data.inactiveReason = s.past ? "Decode 复用前缀" : "当前无视觉输入";
+      }
   } else if (view === "vision" && positions && media?.visionEncoder) {
     const v = media.visionEncoder, w = qwenVisionWeights(v,m.hidden);
     const patches = positions.visual * v.merge ** 2;
@@ -508,7 +607,7 @@ export function buildCatalogGraph(
         description: `第 ${i} 个块执行 ${prof.label}，其层内权重由混合算子、前馈及归一化组成。展开查看各分支的输入和输出。`,
         details: [
           ["混合算子（每次）", String(weights.attention)],
-          ["前馈 / 专家", String(weights.mlp)],
+          ["前馈 / 专家", !prof.moe && !prof.intermediate ? "未纳入小计（宽度未披露）" : String(weights.mlp)],
           ["归一化", String(weights.norm)],
           ...(weights.residualGates ? [["逐通道残差门",String(weights.residualGates)] as [string,string]] : []),
           ["块内混合次数", String(prof.repeats)],
@@ -797,7 +896,108 @@ export function buildCatalogGraph(
     }
   } else if (view === "attention") {
     boundary("mixer-input", 0, 0, `${p.label} Input`);
-    if (p.kind === "ffn") {
+    if (p.kind === "msa2") {
+      const w = msa2Weights(m),
+        [cache, pooled] = catalogState(m, s, p);
+      const query = tensor(
+        "query",
+        [b, q, p.heads, p.headDim],
+        ["B", "S", "Nq", "D"],
+      );
+      const idxQ = tensor(
+        "index_queries",
+        [b, q, msa2.indexHeads, msa2.indexDim],
+        ["B", "S", "Ni", "Di"],
+      );
+      const blocks = tensor(
+        "selected_blocks",
+        [b, q, Math.min(msa2.topK, Math.ceil(total / msa2.block))],
+        ["B", "S", "K"],
+        "每个查询可见块数的上界，含必保留的首块与局部块。",
+        "int32",
+      );
+      const ctx = tensor(
+        "context",
+        [b, q, p.heads * p.valueDim],
+        ["B", "S", "Nq×Dv"],
+      );
+      add("q-proj", 0, 220, {
+        title: "MSA2 主查询",
+        category: "attention",
+        outputs: [query],
+        params: w.q,
+        description:
+          "投影出 128 个查询头，做头内归一化并在每头的 64 个通道上施加 RoPE。",
+        formula: "Q = partial_RoPE(QK_norm(reshape(Wq x)))",
+        details: [["计数范围", "仅投影矩阵"]],
+      });
+      add("kv-proj", 430, 220, {
+        title: "共享 KV · 单头 MQA",
+        category: "attention",
+        outputs: [cache],
+        params: w.sharedKV,
+        description:
+          "当前 token 投影为一个 256 维向量并写入历史缓存。K 使用旋转后的 64 维和 192 个非旋转通道；V 只读取后 192 维。",
+        formula: "Kⱼ = [RoPE(cᴿⱼ), cᴺⱼ], Vⱼ = cᴺⱼ",
+        details: [["计数范围", "仅共享投影矩阵"]],
+      });
+      const tapped = index >= msa2.lookahead;
+      if (tapped)
+        boundary("lookahead-source", 860, 0, "前两层的注意力后残差", {
+          ...hidden,
+          name: "lookahead_residual",
+        });
+      add("sparse-indexer", 860, 220, {
+        title: "MSA2 · 四键池化与选块",
+        category: "attention",
+        inputs: [tapped ? { ...hidden, name: "lookahead_residual" } : hidden],
+        outputs: [pooled, idxQ, blocks],
+        params: w.index,
+        description:
+          "本层的 16 个索引查询头与一个键头均为 128 维，归一化后对其中 64 维施加 RoPE。每 4 个连续键用学习查询加权池化。对每块的全部索引头和池化键取最大分数，选择至多 128 块。",
+        formula:
+          "k̄ = Σ softmax(qpool · k / √128) k\nscore(block) = max(head, pool, qᴵ · k̄ / √128)",
+        details: [
+          [
+            "索引输入",
+            tapped
+              ? `L${index - 2} 残差，经 L${index} 自己的归一化`
+              : "前两层使用本层注意力输入",
+          ],
+          ["计数范围", "索引 Q/K 投影和学习池化查询，归一化权重未细分"],
+        ],
+      });
+      edge("mixer-input", "q-proj");
+      edge("mixer-input", "kv-proj");
+      edge(
+        tapped ? "lookahead-source" : "mixer-input",
+        "sparse-indexer",
+        tapped ? { ...hidden, name: "lookahead_residual" } : hidden,
+      );
+      add("attention-core", 220, 480, {
+        title: "MSA2 · 块稀疏注意力",
+        category: "attention",
+        inputs: [query, cache, blocks],
+        outputs: [ctx],
+        params: 0,
+        parameterStatus: "known",
+        description:
+          "128 个主查询头共享同一选块集合。首块与查询所在的局部块总会保留。在选中块内对未压缩键执行因果 softmax，读取非旋转值并拼接各头。每个查询的预算为 2,048 个位置。",
+        formula: "oₕ = Σⱼ softmax(Qₕ Kⱼᵀ / √256) · Vⱼ，j ∈ selected 且 j ≤ i",
+      });
+      edge("q-proj", "attention-core", query);
+      edge("kv-proj", "attention-core", cache);
+      edge("sparse-indexer", "attention-core", blocks, "shared");
+      add("out-proj", 220, 700, {
+        title: "MSA2 输出投影",
+        category: "attention",
+        inputs: [ctx],
+        params: w.out,
+        description: "拼接每个头的 192 维值读出，再投影回 7,168 维残差流。",
+        formula: "y = Wo · concat(o₁,…,o₁₂₈)",
+      });
+      edge("attention-core", "out-proj", ctx);
+    } else if (p.kind === "ffn") {
       ff("ffn", 0, 220);
       edge("mixer-input", "ffn");
     } else if (p.kind==="cross" && positions) {
@@ -945,14 +1145,16 @@ export function buildCatalogGraph(
               : a.text;
         const reuseSelection =
           (Array.isArray(a.text.indexer_types) &&
-            a.text.indexer_types[index] === "shared") ||
+            a.text.indexer_types[p.weightLayer ?? index] === "shared") ||
           (a.type === "glm_moe_dsa" && !!p.pass);
         const budget =
           Number(
             sc.index_topk ??
+              sc.index_top_k ??
               sc.indexer_budget ??
               sc.sparse_topk_blocks ??
-              sc.sparse_topk,
+              sc.sparse_topk ??
+              (sc !== a.text ? sc.topk : undefined),
           ) || null;
         add("sparse-indexer", 880, 440, {
           title: reuseSelection
@@ -1008,11 +1210,27 @@ export function buildCatalogGraph(
           outputs: firstPassKV,
           description: "第二轮同时读取首轮选中的稀疏位置及本轮局部窗口。",
         });
+      const selectedIdx =
+        p.kind === "dsa"
+          ? nodes.find((n) => n.id === "sparse-indexer")?.data.outputs[0]
+          : undefined;
+      const attnCap =
+        typeof a.text.attn_logit_softcapping === "number"
+          ? a.text.attn_logit_softcapping
+          : typeof a.text.softcap_attn === "number"
+            ? a.text.softcap_attn
+            : null;
       add("attention-core", 220, 840, {
         title: p.kind === "dsa" ? "Sparse Attention Core" : "Attention Core",
         subtitle: `${p.window ? "Local" : "Causal"} · ${p.gated ? "output gate" : "standard output"}`,
         category: "attention",
-        inputs: [query, key, value, ...firstPassKV],
+        inputs: [
+          query,
+          key,
+          value,
+          ...firstPassKV,
+          ...(selectedIdx ? [selectedIdx] : []),
+        ],
         params: 0,
         parameterStatus: "known",
         outputs: [
@@ -1042,8 +1260,11 @@ export function buildCatalogGraph(
                   : p.headDim ** -0.5,
             ),
           ],
-          ["sink", String(a.sink)],
+          ["sink", String(catalogLayerSink(a, p))],
           ["activation gate", String(p.gated)],
+          ...(attnCap !== null
+            ? [["attention softcap", String(attnCap)] as [string, string]]
+            : []),
         ],
       });
       edge("q-proj", "attention-core", query);
@@ -1055,8 +1276,7 @@ export function buildCatalogGraph(
         edge(
           "sparse-indexer",
           "attention-core",
-          nodes.find((n) => n.id === "sparse-indexer")?.data.outputs[0] ??
-            hidden,
+          selectedIdx ?? hidden,
           "shared",
           "selected positions",
         );
@@ -1094,6 +1314,7 @@ export function buildCatalogGraph(
           ? "Mamba-3 MIMO Projection"
           : "Factorized K/V Projections",
         category: "operation",
+        ...(mxp && "inputProj" in mxp ? { params: mxp.inputProj } : {}),
         subtitle: recurrent
           ? `MIMO rank ${a.text.mamba_mimo_dim}`
           : `TPA rank ${rank}`,
@@ -1119,11 +1340,16 @@ export function buildCatalogGraph(
           ? "Selective SSM"
           : `${signal} signal + ${p.kvHeads} noise heads`,
         category: "attention",
+        ...(mxp && "stateUpdate" in mxp ? { params: mxp.stateUpdate } : {}),
         inputs: [hidden, ...pastState],
         outputs: [readout, ...state],
         description: recurrent
           ? "更新 FP32 主状态并执行多输入、多输出读出。"
           : "用噪声头对信号头的注意力结果做差分，再门控输出。发布实现存储展开的 K/V。",
+        details:
+          !recurrent && typeof a.text.softcap_attn === "number"
+            ? [["attention softcap", String(a.text.softcap_attn)]]
+            : [],
       });
       edge("input-proj", "state-update");
       edge("state-in", "state-update", pastState[0], "shared");
@@ -1141,7 +1367,6 @@ export function buildCatalogGraph(
       const states = catalogState(m, s, p),
         r = a.recurrent;
       const delta = p.kind === "delta" && r && ["olmicro","qwen3_5_text"].includes(a.type) ? r : null;
-      const qkvChannels = delta ? 2 * delta.groups * delta.keyDim + delta.heads * delta.valueDim : 0;
       add("state-in", 440, 0, {
         title: "Previous Recurrent State",
         subtitle: "Fixed-size state, not token KV",
@@ -1159,7 +1384,7 @@ export function buildCatalogGraph(
         subtitle: p.label,
         category: "operation",
         outputs: [hidden],
-        ...(delta ? {params:m.hidden * (qkvChannels + delta.heads * (delta.valueDim + 2))} : {}),
+        ...(mxp && "inputProj" in mxp ? { params: mxp.inputProj } : {}),
         description:
           "生成 Q/K/V 或 SSM 的 x/B/C/dt 与门控。具体打包布局因模型而异。",
         details: r
@@ -1194,7 +1419,15 @@ export function buildCatalogGraph(
             : "Short Convolution / Gate",
         subtitle: p.kind === "conv" ? "LIV: C × Conv(B × x)" : p.label,
         category: "operation",
-        ...(delta ? {params:qkvChannels * delta.kernel,
+        ...(mxp && "shortConv" in mxp
+          ? {
+              params: mxp.shortConv,
+              ...(mxp.shortConv === 0
+                ? { parameterStatus: "known" as const }
+                : {}),
+            }
+          : {}),
+        ...(delta ? {
           formula:"q, k, v ← SiLU(causal_depthwise_conv(q, k, v))",
           details:[["卷积形式",a.type==="olmicro"?"Q、K、V 各自使用独立的因果卷积。":"拼接 Q、K、V 并执行逐通道因果卷积。"] as [string,string]]} : {}),
         description:
@@ -1213,7 +1446,15 @@ export function buildCatalogGraph(
         title: `${p.label} State Update`,
         subtitle: "Recurrent / chunkwise equivalent",
         category: "attention",
-        ...(delta ? {params:2*delta.heads + delta.valueDim,
+        ...(mxp && "stateUpdate" in mxp
+          ? {
+              params: mxp.stateUpdate,
+              ...(mxp.stateUpdate === 0
+                ? { parameterStatus: "known" as const }
+                : {}),
+            }
+          : {}),
+        ...(delta ? {
           formula: `β = ${a.text.linear_allow_neg_eigval === true ? "2 · " : ""}sigmoid(b)\ndecay = exp(−exp(A_log) · softplus(a + dt_bias))\nA = decay ⊙ Sprev\nS = A + β k (v − kᵀA)ᵀ\no = RMSNorm(qᵀS) ⊙ SiLU(z)`,
         } : {}),
         inputs: [projected, ...states],
@@ -1247,6 +1488,11 @@ export function buildCatalogGraph(
       });
       edge("state-update", "out-proj",readout);
     } else if (p.kind === "csa") {
+      const csaQuery = tensor(
+        "query",
+        [b, q, p.heads, m.headDim],
+        ["B", "S", "Nq", "D"],
+      );
       const local = tensor(
         "window_kv",
         [b, Math.min(total, m.slidingWindow ?? 128), m.headDim],
@@ -1266,9 +1512,7 @@ export function buildCatalogGraph(
         details: [["参数分解", `${m.hidden} × ${a.qRank} + ${a.qRank} + ${a.qRank} × ${p.heads * p.headDim}`]],
         subtitle: `Rq=${String(a.text.q_lora_rank)}`,
         category: "attention",
-        outputs: [
-          tensor("query", [b, q, p.heads, m.headDim], ["B", "S", "Nq", "D"]),
-        ],
+        outputs: [csaQuery],
       });
       edge("mixer-input", "q-proj");
       add("kv-proj", 440, 220, {
@@ -1277,6 +1521,7 @@ export function buildCatalogGraph(
           ? `r=${p.ratio} · ${p.ratio >= 128 ? "HCA" : "CSA"}`
           : "No global compression",
         category: "attention",
+        ...(mxp && "kvProj" in mxp ? { params: mxp.kvProj } : {}),
         outputs: [local, ...(p.ratio ? [comp] : [])],
         description:
           "CSA 与 HCA 具有不同压缩窗口、索引与缓冲状态。这里给出已完成压缩条目的逻辑宽度；重叠窗口/临时缓存未纳入。",
@@ -1290,12 +1535,13 @@ export function buildCatalogGraph(
             : "CSA Sparse Attention",
         subtitle: "Local + compressed positions",
         category: "attention",
-        inputs: [local, ...(p.ratio ? [comp] : [])],
+        ...(mxp && "core" in mxp ? { params: mxp.core } : {}),
+        inputs: [csaQuery, local, ...(p.ratio ? [comp] : [])],
         outputs: [context],
         description:
           "HCA 对高压缩条目计算注意力，CSA 使用索引选择；均结合局部窗口。",
       });
-      edge("q-proj", "attention-core");
+      edge("q-proj", "attention-core", csaQuery);
       edge("kv-proj", "attention-core", local);
       add("out-proj", 220, 660, {
         title: "Grouped Output Projection",
@@ -1323,11 +1569,17 @@ export function buildCatalogGraph(
           "v",
           [b, p.kvHeads, q, p.valueDim],
           ["B", "Nkv", "S", "Dv"],
+        ),
+        ccaContext = tensor(
+          "context",
+          [b, q, p.heads * p.valueDim],
+          ["B", "S", "Nq×Dv"],
         );
       add("q-proj", 0, 220, {
         title: "CCA Q/K Projection",
         subtitle: "Residual Q/K + causal conv",
         category: "attention",
+        ...(mxp && "qProj" in mxp ? { params: mxp.qProj } : {}),
         outputs: [query, key],
         description:
           "Q 与重复后的 K 构造残差，再经过 depthwise 与 grouped causal conv；两者保留各自的投影残差。",
@@ -1341,6 +1593,7 @@ export function buildCatalogGraph(
         title: "Current + Delayed Value",
         subtitle: "Half current token, half previous token",
         category: "attention",
+        ...(mxp && "kvProj" in mxp ? { params: mxp.kvProj } : {}),
         outputs: [value],
         description:
           "当前 value 投影与上一 token 的 delayed value 各占一半；Decode 从固定递归缓冲读取上一 token。",
@@ -1350,14 +1603,9 @@ export function buildCatalogGraph(
         title: "QK Normalize + GQA",
         subtitle: "CCA projection → partial RoPE → attention",
         category: "attention",
+        ...(mxp && "core" in mxp ? { params: mxp.core } : {}),
         inputs: [query, key, value],
-        outputs: [
-          tensor(
-            "context",
-            [b, q, p.heads * p.valueDim],
-            ["B", "S", "Nq×Dv"],
-          ),
-        ],
+        outputs: [ccaContext],
         description:
           "特殊 Q/K L2 归一化与每 KV head 的可学习 scale，再应用部分 RoPE 与 GQA。",
       });
@@ -1369,25 +1617,41 @@ export function buildCatalogGraph(
         formula: "output = concat(context_heads) @ W_outᵀ",
         params: p.heads * p.valueDim * m.hidden,
         category: "attention",
-        inputs: [
-          tensor(
-            "context",
-            [b, q, p.heads * p.valueDim],
-            ["B", "S", "Nq×Dv"],
-          ),
-        ],
+        inputs: [ccaContext],
       });
-      edge("attention-core", "out-proj");
+      edge("attention-core", "out-proj", ccaContext);
     } else if (p.kind === "gdla") {
       const noise = Number(a.text.num_noise_heads),
-        signal = p.heads - noise;
+        signal = p.heads - noise,
+        gdlaKeys = p.window
+          ? Math.min(s.past, Math.max(0, p.window - 1)) + q
+          : total,
+        gdlaQuery = tensor(
+          "query",
+          [b, q, p.heads, p.headDim],
+          ["B", "S", "Nq", "D"],
+        ),
+        gdlaKey = tensor(
+          "key",
+          [b, p.kvHeads, gdlaKeys, p.headDim],
+          ["B", "Nkv", "Klen", "D"],
+        ),
+        gdlaValue = tensor(
+          "value",
+          [b, p.kvHeads, gdlaKeys, p.valueDim],
+          ["B", "Nkv", "Klen", "Dv"],
+        ),
+        signalContext = tensor(
+          "signal_context",
+          [b, q, signal, p.valueDim],
+          ["B", "S", "Nsignal", "Dv"],
+        );
       add("q-proj", 0, 220, {
         title: "Low-rank Signal / Noise Queries",
         subtitle: `${signal} signal + ${noise} noise heads`,
         category: "attention",
-        outputs: [
-          tensor("query", [b, q, p.heads, p.headDim], ["B", "S", "Nq", "D"]),
-        ],
+        ...(mxp && "qProj" in mxp ? { params: mxp.qProj } : {}),
+        outputs: [gdlaQuery],
         description:
           "GDLA V2 将 query heads 分成信号组与噪声组；query latent 同时产生输出 gate 与差分权重。",
       });
@@ -1396,18 +1660,8 @@ export function buildCatalogGraph(
         title: "Grouped Latent KV",
         subtitle: `Rkv=${a.kvRank} · ${p.kvHeads} KV heads`,
         category: "attention",
-        outputs: [
-          tensor(
-            "key",
-            [b, p.kvHeads, total, p.headDim],
-            ["B", "Nkv", "T", "D"],
-          ),
-          tensor(
-            "value",
-            [b, p.kvHeads, total, p.valueDim],
-            ["B", "Nkv", "T", "Dv"],
-          ),
-        ],
+        ...(mxp && "kvProj" in mxp ? { params: mxp.kvProj } : {}),
+        outputs: [gdlaKey, gdlaValue],
         description:
           "压缩 KV 再展开为 grouped key/value，RoPE 只应用于配置的旋转维度。",
       });
@@ -1416,20 +1670,17 @@ export function buildCatalogGraph(
         title: "Signal − Gated Noise Attention",
         subtitle: "GDLA V2 grouped differential attention",
         category: "attention",
-        outputs: [
-          tensor(
-            "signal_context",
-            [b, q, signal, p.valueDim],
-            ["B", "S", "Nsignal", "Dv"],
-          ),
-        ],
+        params: 0,
+        parameterStatus: "known",
+        inputs: [gdlaQuery, gdlaKey, gdlaValue],
+        outputs: [signalContext],
         formula:
           "signal_attention − sigmoid(lambda) × repeated_noise_attention",
         description:
           "每个噪声 head 广播到其信号组，差分结果再乘输出 gate；不是将所有 heads 直接拼接。",
       });
-      edge("q-proj", "attention-core");
-      edge("kv-proj", "attention-core");
+      edge("q-proj", "attention-core", gdlaQuery);
+      edge("kv-proj", "attention-core", gdlaKey);
       add("out-proj", 220, 660, {
         title: "Signal Head Output Projection",
         description: "聚合信号头的上下文表示并投影到残差流；噪声头不增加输出宽度。",
@@ -1437,15 +1688,9 @@ export function buildCatalogGraph(
         params: signal * p.valueDim * m.hidden,
         subtitle: `${signal} × ${p.valueDim} → ${m.hidden}`,
         category: "attention",
-        inputs: [
-          tensor(
-            "signal_context",
-            [b, q, signal, p.valueDim],
-            ["B", "S", "Nsignal", "Dv"],
-          ),
-        ],
+        inputs: [signalContext],
       });
-      edge("attention-core", "out-proj");
+      edge("attention-core", "out-proj", signalContext);
     } else {
       add("special-mixer", 0, 220, {
         title: `${a.type} Custom Mixer`,
@@ -1476,6 +1721,9 @@ export function buildCatalogGraph(
           "此混合模型将 Mamba/Attention 和 FFN 分成独立 entries；选择相邻的 MoE/FFN entry 查看专家网络。",
       });
       edge("ffn-input", "no-ffn");
+    } else if (isM4 && !p.moe && !p.intermediate) {
+      add("dense-ffn",0,220,{title:"Dense FFN · 报告接口",category:"mlp",description:"前四个块采用稠密 FFN。输入与输出均为 7,168 维，中间投影宽度未披露。",formula:"y = FFN(x)"});
+      edge("ffn-input","dense-ffn");
     } else if (!p.moe) {
       const inner = tensor(
         "intermediate",
@@ -1527,6 +1775,13 @@ export function buildCatalogGraph(
           "expert_intermediate",
           [b, q, p.topK, p.expertWidth],
           ["B", "S", "Kmoe", "Ie"],
+        ),
+        routerScores = tensor(
+          "router_scores",
+          [b, q, p.experts],
+          ["B", "S", "E"],
+          undefined,
+          "float32",
         );
       add("router", 0, 220, {
         title: "Router / Group Top-K",
@@ -1534,15 +1789,7 @@ export function buildCatalogGraph(
         formula: ergo ? `s = sigmoid(x Wrouter)\nids = TopK(s + correction_bias)\nweights = ${a.text.moe_routed_scaling_factor} × normalize_sum(s[ids])` : "scores = router(hidden); selected = TopK(scores)",
         subtitle: `${p.experts} experts · Top-${p.topK}`,
         category: "mlp",
-        outputs: [
-          tensor(
-            "router_scores",
-            [b, q, p.experts],
-            ["B", "S", "E"],
-            undefined,
-            "float32",
-          ),
-        ],
+        outputs: [routerScores],
         description: ergo ? "用完整隐藏向量生成各专家的 sigmoid 分数。校正偏置只参与选择，最终权重用原分数在所选专家内归一化并缩放。"
           : "sigmoid/softmax/修正 bias、分组路由按原始配置列出；不生成假专家 ID。",
         details: [
@@ -1552,6 +1799,7 @@ export function buildCatalogGraph(
               a.text.scoring_func ??
                 a.text.score_func ??
                 a.text.moe_router_activation_func ??
+                a.text.moe_router_activation ??
                 "see config",
             ),
           ],
@@ -1574,11 +1822,13 @@ export function buildCatalogGraph(
             ? `H → He=${p.expertHidden}`
             : "Dynamic token packing",
         category: "operation",
+        inputs: [hidden, routerScores],
         outputs: [slots],
         description:
           "LatentMoE 在专家计算前降维，完成后再投影回 H；shared expert 通常直接读取原始隐藏状态。",
       });
-      edge("router", "dispatch");
+      edge("router", "dispatch", routerScores);
+      edge("ffn-input", "dispatch", hidden, "shared");
       add("experts", 0, 660, {
         title: "Routed Expert Networks",
         subtitle: `${p.experts} × ${a.activation}`,
@@ -1628,7 +1878,11 @@ export function buildCatalogGraph(
             ? "Latent output → H"
             : "Sum selected expert outputs",
         category: "operation",
-        inputs: [slots, ...(p.sharedWidth ? [hidden] : [])],
+        inputs: [
+          slots,
+          ...(p.sharedWidth ? [{ ...hidden, name: "shared_expert" }] : []),
+          ...(mp.dense ? [{ ...hidden, name: "parallel_dense" }] : []),
+        ],
         formula: a.type.startsWith("gemma4")
           ? "norm(dense_output) + norm(routed_output)"
           : "weighted_sum(expert_outputs) + shared_output",

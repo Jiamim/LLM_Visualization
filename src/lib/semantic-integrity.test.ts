@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { loadLibraryModel, modelLibrary } from "../data/model-library";
 import { normalizeConfig, parameterCounts, type Scenario } from "./model";
+import { catalogLayerParams } from "./catalog";
 import { buildGraph, type ModelGraph } from "./graph";
 import { buildDemoPlan, demoGraph, demoScenario } from "./inference-demo";
 import { buildDemoWorld, demoSceneNodeId } from "./demo-world";
 import { referenceVisual, recordedLane } from "./reference-scene";
-import { tensorCoordinates, traceValue } from "./tensor-semantics";
+import {
+  annotateTensor,
+  tensorCoordinates,
+  tensorHeadCount,
+  traceValue,
+} from "./tensor-semantics";
 import {
   parseDemoTrace,
   traceTemplate,
@@ -132,6 +138,34 @@ describe("semantic contracts across adapters and views", () => {
       }
     },
   );
+  it.each([
+    "nemotron-3-nano-30b-a3b",
+    "qwen3-next-80b-a3b",
+    "kimi-linear-48b-a3b",
+    "lfm2-5-350m",
+    "xlstm-7b",
+    "zaya1-8b",
+    "motif-3-beta",
+    "olala-v1-0-mini-7a1b",
+    "deepseek-v4-flash",
+  ])(
+    "partitions recurrent, short-conv, CSA and differential mixer weights exactly: %s",
+    async (id) => {
+      const model = await load(id);
+      const checked = new Set<string>();
+      for (const profile of model.catalog!.profiles) {
+        if (checked.has(profile.kind) || profile.kind === "ffn") continue;
+        checked.add(profile.kind);
+        const graph = buildGraph(model, scenario, "attention", profile.index);
+        expect(
+          graph.nodes.every((n) => n.data.parameterStatus !== "unknown"),
+        ).toBe(true);
+        expect(graph.nodes.reduce((sum, n) => sum + n.data.params, 0)).toBe(
+          catalogLayerParams(model, profile).attention,
+        );
+      }
+    },
+  );
   it("looks up token/head coordinates consistently for both axis orders", async () => {
     const model = await load("deepseek-v4-1-flash");
     const tensor = buildGraph(model, scenario, "attention", 2).nodes.find(
@@ -177,6 +211,34 @@ describe("semantic contracts across adapters and views", () => {
       false,
     );
     expect(referenceVisual(scores, model, scenario).attentionGrid).toBe(true);
+  });
+  it("resolves signal-head axes, state tensor roles and non-KV recurrent mixer details", async () => {
+    const motif = await load("motif-3-beta");
+    const gdla = buildGraph(motif, scenario, "attention", 0);
+    const signalOut = gdla.nodes.find((n) => n.id === "attention-core")!.data
+      .outputs[0];
+    expect(signalOut.role).toBe("context");
+    expect(tensorHeadCount(signalOut)).toBe(64);
+    expect(
+      tensorCoordinates(signalOut, { token: 2, head: 5 }, { row: 5, column: 7 }),
+    ).toEqual([0, 2, 5, 7]);
+
+    expect(
+      annotateTensor({
+        name: "next_ssm_state",
+        shape: [1, 64, 64, 128],
+        symbols: ["B", "Nstate", "Dv", "Dstate"],
+        dtype: "float32",
+      }).role,
+    ).toBe("state");
+
+    const nemotron = await load("nemotron-3-nano-30b-a3b");
+    const mambaLayer = buildGraph(nemotron, scenario, "layer", 0).nodes.find(
+      (n) => n.id === "mixer",
+    )!;
+    expect(
+      mambaLayer.data.details.some(([k]) => k === "查询 / 可见键长度"),
+    ).toBe(false);
   });
   it("distinguishes records of repeated attention instances and rejects ambiguous legacy records", async () => {
     const model = await load("longcat-flash-lite-68-5b-a3b");

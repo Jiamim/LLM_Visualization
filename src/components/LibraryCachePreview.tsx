@@ -3,7 +3,6 @@ import { loadLibraryModel, type ModelSelection } from "../data/model-library";
 import { cacheReport } from "../lib/cache";
 import { formatBytes, type ModelConfig, type Scenario } from "../lib/model";
 
-const models = new Map<string, Promise<ModelConfig>>();
 export default function LibraryCachePreview({
   selection,
   scenario,
@@ -36,17 +35,11 @@ export default function LibraryCachePreview({
     if (!visible) return;
     let cancelled = false;
     setError("");
-    let request = models.get(key);
-    if (!request) {
-      request = loadLibraryModel(selection).then((result) => result.model);
-      models.set(key, request);
-    }
-    request
-      .then((model) => {
+    loadLibraryModel(selection)
+      .then(({ model }) => {
         if (!cancelled) setLoaded({ key, model });
       })
       .catch(() => {
-        models.delete(key);
         if (!cancelled) setError("此配置暂未能计算");
       });
     return () => {

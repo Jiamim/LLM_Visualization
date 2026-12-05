@@ -135,9 +135,21 @@ export default function InferenceDemo({
     [settings.promptTokens, settings.useCache, state.pass, dtype],
   );
   const [lessonRoute, setLessonRoute] = useState<DemoRoute>("overview");
+  const basePlans = useMemo(
+    () =>
+      [0, 1].map((pass) =>
+        buildDemoPlan(model, demoScenario(settings, pass, dtype)),
+      ) as [DemoEvent[], DemoEvent[]],
+    [model, settings.promptTokens, settings.useCache, dtype],
+  );
   const fullPlan = useMemo(
-    () => buildDemoPlan(model, scenario),
-    [model, scenario],
+    () =>
+      state.pass === 0
+        ? basePlans[0]
+        : state.pass === 1
+          ? basePlans[1]
+          : buildDemoPlan(model, scenario),
+    [model, scenario, state.pass, basePlans],
   );
   const plan = useMemo(
     () =>
@@ -146,13 +158,15 @@ export default function InferenceDemo({
         : teachingPlan(model, fullPlan, state.pass),
     [lessonRoute, fullPlan, model, state.pass],
   );
-  const budgetPlans = useMemo(() => {
-    return [0, 1].map((pass) => {
-      const s = demoScenario(settings, pass, dtype);
-      const all = buildDemoPlan(model, s);
-      return lessonRoute === "full" ? all : teachingPlan(model, all, pass);
-    });
-  }, [model, settings.promptTokens, settings.useCache, dtype, lessonRoute]);
+  const budgetPlans = useMemo(
+    () =>
+      ([0, 1] as const).map((pass) =>
+        lessonRoute === "full"
+          ? basePlans[pass]
+          : teachingPlan(model, basePlans[pass], pass),
+      ),
+    [model, basePlans, lessonRoute],
+  );
   const estimatedMs = useMemo(
     () =>
       demoPlanDuration(budgetPlans[0], pace, settings.speed) +

@@ -37,6 +37,8 @@ interface SceneState {
   camera: THREE.PerspectiveCamera;
   controls: OrbitControls;
   content: THREE.Group;
+  nodesGroup: THREE.Group;
+  edgesGroup: THREE.Group;
   objects: Map<string, BlockObject>;
   draw: () => void;
   fit: (wholeModel?: boolean) => void;
@@ -96,6 +98,9 @@ export default function TensorCanvas3D(props: TensorCanvasProps) {
   const [ready, setReady] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const labels = useRef(new Map<string, HTMLButtonElement>());
+  const labelSizes = useRef(
+    new Map<string, { width: number; height: number }>(),
+  );
   const runtime = useRef<SceneState | null>(null);
   const current = useRef(props);
   current.current = props;
@@ -141,6 +146,9 @@ export default function TensorCanvas3D(props: TensorCanvasProps) {
     controls.maxDistance = Math.max(6000, worldExtent * 10);
     controls.screenSpacePanning = true;
     const content = new THREE.Group();
+    const nodesGroup = new THREE.Group();
+    const edgesGroup = new THREE.Group();
+    content.add(nodesGroup, edgesGroup);
     scene.add(content);
     const worldGroup = new THREE.Group();
     scene.add(worldGroup);
@@ -266,22 +274,40 @@ export default function TensorCanvas3D(props: TensorCanvasProps) {
         (a, b) =>
           Number(b.block.id === selected) - Number(a.block.id === selected),
       );
+      if (!content.visible) {
+        for (const object of ordered) {
+          const label = labels.current.get(object.block.id);
+          if (label) label.style.display = "none";
+        }
+        return;
+      }
+      // Batch-measure any uncached labels once before positioning to avoid layout thrashing.
+      const unmeasured: [string, HTMLButtonElement][] = [];
+      for (const object of ordered) {
+        const label = labels.current.get(object.block.id);
+        if (label && !labelSizes.current.has(object.block.id)) {
+          label.style.display = "block";
+          unmeasured.push([object.block.id, label]);
+        }
+      }
+      for (const [id, label] of unmeasured) {
+        labelSizes.current.set(id, {
+          width: label.offsetWidth,
+          height: label.offsetHeight,
+        });
+      }
       for (const object of ordered) {
         const label = labels.current.get(object.block.id);
         if (!label) continue;
-        if (!content.visible) {
-          label.style.display = "none";
-          continue;
-        }
+        const size = labelSizes.current.get(object.block.id);
+        if (!size) continue;
         projected.copy(object.group.position);
         projected.y -= object.block.volume.height / 2 + 0.38;
         projected.z += object.block.volume.depth / 2;
         projected.project(camera);
         const x = ((projected.x + 1) * width) / 2,
           y = ((1 - projected.y) * height) / 2;
-        label.style.display = "block";
-        const labelWidth = label.offsetWidth,
-          labelHeight = label.offsetHeight;
+        const { width: labelWidth, height: labelHeight } = size;
         const left = Math.max(
           10,
           Math.min(x - labelWidth / 2, width - labelWidth - 10),
@@ -477,6 +503,8 @@ export default function TensorCanvas3D(props: TensorCanvasProps) {
       camera,
       controls,
       content,
+      nodesGroup,
+      edgesGroup,
       objects,
       draw,
       fit,
@@ -559,7 +587,8 @@ export default function TensorCanvas3D(props: TensorCanvasProps) {
       );
       controls.removeEventListener("change", draw);
       controls.dispose();
-      disposeGroup(content);
+      disposeGroup(nodesGroup);
+      disposeGroup(edgesGroup);
       disposeGroup(worldGroup);
       followedGroup.current = null;
       world.current = null;
@@ -596,11 +625,15 @@ export default function TensorCanvas3D(props: TensorCanvasProps) {
   }, [props.worldLayer, ready]);
 
   useEffect(() => {
+    labelSizes.current.clear();
+    runtime.current?.draw();
+  }, [blocks, symbolic, showShapes]);
+
+  useEffect(() => {
     const state = runtime.current;
     if (!state || !ready) return;
-    disposeGroup(state.content);
+    disposeGroup(state.nodesGroup);
     state.objects.clear();
-    state.flows = [];
     for (const block of blocks) {
       const group = new THREE.Group();
       group.position.set(
@@ -623,7 +656,7 @@ export default function TensorCanvas3D(props: TensorCanvasProps) {
         current.current.headIndex,
       );
       group.add(visual.group);
-      state.content.add(group);
+      state.nodesGroup.add(group);
       state.objects.set(block.id, {
         group,
         mesh: visual.hit,
@@ -632,6 +665,28 @@ export default function TensorCanvas3D(props: TensorCanvasProps) {
         visual,
       });
     }
+  }, [
+    blocks,
+    sceneKey,
+    ready,
+    tokenCount,
+    props.traceSamples,
+    props.headIndex,
+    props.recordedMode,
+  ]);
+
+  useEffect(() => {
+    const state = runtime.current;
+    if (!state || !ready) return;
+    for (const object of state.objects.values()) {
+      object.group.position.set(
+        object.block.position[0],
+        object.block.position[1] * spacing,
+        object.block.position[2],
+      );
+    }
+    disposeGroup(state.edgesGroup);
+    state.flows = [];
 
     for (const edge of graph.edges) {
       const source = state.objects.get(edge.source),
@@ -647,23 +702,39 @@ export default function TensorCanvas3D(props: TensorCanvasProps) {
       if (edge.data?.residual) mid.x -= 11;
       const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
       const optional = edge.data?.optional === true;
-      const color = optional ? (edge.data?.active ? "#477b84" : "#778999") : edge.data?.residual ? "#bd6f35" : "#9baabe";
+      const color = optional
+        ? edge.data?.active
+          ? "#477b84"
+          : "#778999"
+        : edge.data?.residual
+          ? "#bd6f35"
+          : "#9baabe";
       const line = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(curve.getPoints(20)),
-        optional ? new THREE.LineDashedMaterial({ color, dashSize: 0.55, gapSize: 0.32 }) : new THREE.LineBasicMaterial({
-          color,
-          transparent: true,
-          opacity: 0.6,
-        }),
+        optional
+          ? new THREE.LineDashedMaterial({
+              color,
+              dashSize: 0.55,
+              gapSize: 0.32,
+            })
+          : new THREE.LineBasicMaterial({
+              color,
+              transparent: true,
+              opacity: 0.6,
+            }),
       );
       if (optional) {
         line.computeLineDistances();
-        const label = textSprite("optional", immersive ? "#c0dbe0" : "#465c70", 0.95);
+        const label = textSprite(
+          "optional",
+          immersive ? "#c0dbe0" : "#465c70",
+          0.95,
+        );
         label.position.copy(curve.getPoint(0.55));
         label.position.y += 0.4;
-        state.content.add(label);
+        state.edgesGroup.add(label);
       }
-      state.content.add(line);
+      state.edgesGroup.add(line);
       const arrow = new THREE.Mesh(
         new THREE.ConeGeometry(0.075, 0.25, 6),
         new THREE.MeshBasicMaterial({ color: "#8c9db4" }),
@@ -673,7 +744,7 @@ export default function TensorCanvas3D(props: TensorCanvasProps) {
         new THREE.Vector3(0, 1, 0),
         curve.getTangent(0.88).normalize(),
       );
-      state.content.add(arrow);
+      state.edgesGroup.add(arrow);
       if (immersive && (!optional || edge.data?.active === true)) {
         const marker = vectorStrip(
           2.0,
@@ -683,7 +754,7 @@ export default function TensorCanvas3D(props: TensorCanvasProps) {
           edge.data?.residual ? "#f5b472" : "#7fd9bd",
         );
         marker.visible = false;
-        state.content.add(marker);
+        state.edgesGroup.add(marker);
         state.flows.push({
           source: edge.source,
           target: edge.target,
@@ -711,6 +782,8 @@ export default function TensorCanvas3D(props: TensorCanvasProps) {
     tokenCount,
     props.traceSamples,
     props.headIndex,
+    props.recordedMode,
+    immersive,
   ]);
   useEffect(() => {
     const state = runtime.current;

@@ -12,8 +12,10 @@ import {
 import type { ModuleData, View } from "../lib/graph";
 import {
   compactNumber,
+  dtypeBytes,
   formatBytes,
   formatNumber,
+  parameterCounts,
   tensorBytes,
   type Tensor,
   type ModelConfig,
@@ -67,11 +69,21 @@ function TensorCard({
   );
 }
 
+export interface SelectedEdgeMeta {
+  sourceTitle: string;
+  targetTitle: string;
+  residual?: boolean;
+  shared?: boolean;
+  optional?: boolean;
+  route?: string;
+}
+
 export default function Inspector({
   data,
   model,scenario,view,nodeId,
   onDrill,
   selectedEdge,
+  selectedEdgeMeta,
   onClose,
   selectionKey,
 }: {
@@ -82,6 +94,7 @@ export default function Inspector({
   nodeId: string;
   onDrill: (view: View) => void;
   selectedEdge?: Tensor;
+  selectedEdgeMeta?: SelectedEdgeMeta;
   onClose: () => void;
   selectionKey: string;
 }) {
@@ -151,9 +164,27 @@ export default function Inspector({
               <span
                 className={`category-label category-${data?.category ?? "input"}`}
               >
-                {selectedEdge ? "连接张量" : data?.subtitle || data?.category}
+                {selectedEdge
+                  ? selectedEdgeMeta?.residual
+                    ? "残差连接张量"
+                    : selectedEdgeMeta?.optional
+                      ? "可选接口张量"
+                      : selectedEdgeMeta?.shared
+                        ? "共享状态张量"
+                        : "连接张量"
+                  : data?.subtitle || data?.category}
               </span>
               <h2>{selectedEdge?.name ?? data?.title}</h2>
+              {selectedEdge && selectedEdgeMeta && (
+                <div className="edge-flow-meta">
+                  <span>{selectedEdgeMeta.sourceTitle}</span>
+                  <ChevronRight size={13} />
+                  <span>{selectedEdgeMeta.targetTitle}</span>
+                  {selectedEdgeMeta.route && (
+                    <code>{selectedEdgeMeta.route}</code>
+                  )}
+                </div>
+              )}
               {data?.inactive && (
                 <p className="ced-small-note">
                   此分支在当前输入场景不执行；以下显示该模块的示例形状。
@@ -313,6 +344,45 @@ export default function Inspector({
                       <span>{parameters.label}</span>
                       <strong>{data!.params > 0 && data!.parameterStatus !== "unknown" ? compactNumber(data!.params) : parameters.value}</strong>
                       <small>{data!.params > 0 && data!.parameterStatus !== "unknown" && `${parameters.value} parameters · `}{parameters.note}</small>
+                      {data!.params > 0 &&
+                        data!.parameterStatus !== "unknown" && (() => {
+                          const total = model.catalog?.type === "minimax_m4_report"
+                            ? Number(model.raw.reported_total_parameters) : parameterCounts(model).total;
+                          const ratio =
+                            total > 0
+                              ? Math.min(100, (data!.params / total) * 100)
+                              : 0;
+                          const weightBytes =
+                            data!.params * dtypeBytes(scenario.dtype);
+                          return (
+                            <div className="parameter-share">
+                              <div className="parameter-share-meta">
+                                <span>
+                                  占全模型{" "}
+                                  {ratio >= 0.1
+                                    ? `${ratio.toFixed(1)}%`
+                                    : ratio > 0
+                                      ? "< 0.1%"
+                                      : "0%"}
+                                </span>
+                                <span>
+                                  逻辑权重 {formatBytes(weightBytes)} (
+                                  {scenario.dtype})
+                                </span>
+                              </div>
+                              <div
+                                className="parameter-share-bar"
+                                aria-hidden="true"
+                              >
+                                <i
+                                  style={{
+                                    width: `${Math.max(ratio > 0 ? 1.5 : 0, ratio)}%`,
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })()}
                     </div>
                   )}
                   <ModuleCalculation key={selectionKey} data={data!} nodeId={nodeId} model={model} scenario={scenario} view={view}/>

@@ -96,7 +96,7 @@ export default function MediaInputs({
             (profile.family === "q25omni"
               ? numeric("melFrames", "有效 Mel 帧数")
               : numeric("audioPositions", "音频接口位置（示例）"))}
-          {profile.family !== "q25omni" && numeric("boundaryPositions", "边界位置（示例）")}
+          {profile.family !== "q25omni" && profile.family !== "minimaxM4" && numeric("boundaryPositions", "边界位置（示例）")}
           <p className="ced-small-note" data-testid="media-positions">
             文本 {scenario.sequence - positions.total} · 视觉 {positions.visual} · 音频{" "}
             {positions.audio} · 边界 {positions.boundaries} · S={scenario.sequence}
@@ -104,6 +104,7 @@ export default function MediaInputs({
           <p className="ced-small-note">
             {profile.family === "q25omni"
               ? "按 Thinker 处理器计算声学和视觉位置；图像、视频与音频各有起止标记。"
+              : profile.family === "minimaxM4" ? "每张图像或每对视频帧有两个边界标记，每 2 × 2 个空间 patch 合并为一个视觉位置。"
               : profile.gridMerger
                 ? "视觉位置按时间分组与空间合并计算；边界位置随提示模板调整。"
                 : "媒体位置为手动指定的接口示例。"}{" "}

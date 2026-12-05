@@ -177,7 +177,6 @@ function matrix(
   );
   m.group.traverse((o) => {
     if (o instanceof THREE.Mesh) {
-      o.geometry = o.geometry.clone();
       for (const mat of Array.isArray(o.material)
         ? o.material
         : [o.material]) {
@@ -617,12 +616,20 @@ export function createReferenceObject(
   scanner.visible = false;
   group.add(scanner);
   // Probability-like bars are not fabricated: output vectors use the same teaching palette.
+  let wasIdle = false;
+  const scratchColor = new THREE.Color();
   const animate = (
     p: number,
     active: boolean,
     token: number,
     reduced: boolean,
   ) => {
+    if (!active) {
+      if (wasIdle) return;
+      wasIdle = true;
+    } else {
+      wasIdle = false;
+    }
     const beat = demoBeat(p);
     const i = Math.max(0, Math.min(spec.lanes - 1, token));
     incoming.forEach((v, j) => {
@@ -645,7 +652,7 @@ export function createReferenceObject(
           ? 0.008 + 0.992 * (beat.output ? 1 : beat.computing)
           : 1);
     });
-    scanner.visible = active && p >= 0.33 && p < 0.76 && !reduced;
+    scanner.visible = active && p >= 0.33 && !beat.output && !reduced;
     scanner.position.x = (beat.computing - 0.5) * w;
     for (const { mesh, base, cols } of attentionTiles) {
       for (let n = 0; n < base.length; n++) {
@@ -656,7 +663,10 @@ export function createReferenceObject(
             beat.output ||
             row < i ||
             (row === i && (n % cols) / cols <= beat.computing);
-        mesh.setColorAt(n, base[n].clone().multiplyScalar(shown ? 1 : 0.12));
+        mesh.setColorAt(
+          n,
+          scratchColor.copy(base[n]).multiplyScalar(shown ? 1 : 0.12),
+        );
       }
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }

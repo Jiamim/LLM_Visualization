@@ -82,6 +82,11 @@ export default function DemoInspector({
     setRowStart(0);
     setColStart(0);
   }, [node.id, scenario.sequence, scenario.past]);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2200);
+    return () => clearTimeout(timer);
+  }, [copied]);
   const copy = async () => {
     const text = [
       model.architecture,
@@ -96,7 +101,18 @@ export default function DemoInspector({
         : "来源：模型配置推导；未加载真实激活。",
     ].join("\n");
     try {
-      await navigator.clipboard.writeText(text);
+      if (window.isSecureContext && navigator.clipboard)
+        await navigator.clipboard.writeText(text);
+      else {
+        const input = document.createElement("textarea");
+        input.value = text;
+        input.style.cssText = "position:fixed;opacity:0";
+        document.body.append(input);
+        input.select();
+        const ok = document.execCommand("copy");
+        input.remove();
+        if (!ok) throw new Error("copy failed");
+      }
       setCopied(true);
     } catch {
       setCopied(false);
@@ -127,25 +143,35 @@ export default function DemoInspector({
           ? tensorIndex
           : tensorIndex - node.data.inputs.length),
   );
-  const slice = { token: tokenIndex - scenario.past, head: selectedHead };
+  const axes = tensor ? tensorAxes(tensor) : [];
+  const queryPosition = tokenIndex - scenario.past;
+  const keyOffset = node.data.attention?.keyOffset ?? 0;
+  const cachedOutsideQuery = queryPosition < 0 && axes.includes("query");
+  const sliceToken = axes.includes("query")
+    ? Math.max(0, queryPosition)
+    : Math.max(0, tokenIndex - keyOffset);
+  const slice = { token: sliceToken, head: selectedHead };
   const cellIndices = (row: number, col: number) =>
     tensorCoordinates(tensor, slice, { row, column: col });
   const cellValue = (row: number, col: number) =>
-    tensor ? traceValue(sampled, tensor, cellIndices(row, col)) : null;
-  const axes = tensor ? tensorAxes(tensor) : [];
+    tensor && !cachedOutsideQuery
+      ? traceValue(sampled, tensor, cellIndices(row, col))
+      : null;
   const rowAxis = axes.length - 2;
   useEffect(() => {
     if (!tensor) return;
     const row =
       axes[rowAxis] === "query"
-        ? tokenIndex - scenario.past
-        : axes[rowAxis] === "head" || axes[rowAxis] === "kv-head"
-          ? selectedHead
-          : null;
+        ? queryPosition
+        : axes[rowAxis] === "key"
+          ? tokenIndex - keyOffset
+          : axes[rowAxis] === "head" || axes[rowAxis] === "kv-head"
+            ? selectedHead
+            : null;
     if (row !== null && row >= 0 && row < volume.rows)
       setRowStart(Math.floor(row / 10) * 10);
     setCell(null);
-  }, [tokenIndex, selectedHead, tensor, scenario.past]);
+  }, [tokenIndex, selectedHead, tensor, scenario.past, keyOffset]);
 
   const pageRow = Math.min(rowStart, Math.max(0, volume.rows - 1));
   const pageColumn = Math.min(colStart, Math.max(0, volume.columns - 1));
@@ -261,8 +287,7 @@ export default function DemoInspector({
               <dd>
                 {node.data.parameterStatus === "unknown"
                   ? "未细分"
-                  : compactNumber(node.data.params)}
-                {model.catalog ? " · 结构估算" : ""}
+                  : `${compactNumber(node.data.params)}${node.data.parameterStatus === "estimated" ? " · 结构估算" : ""}`}
               </dd>
               {node.data.details.map(([key, value], i) => (
                 <div key={i}>
@@ -304,11 +329,14 @@ export default function DemoInspector({
                 <p className="demo-slice-description">
                   行轴：{tensor.symbols.at(-2) ?? "1"}；列轴：
                   {tensor.symbols.at(-1) ?? "1"}。
-                  {tensor.shape.length > 2 &&
-                    ` 固定轴：${tensor.symbols
-                      .slice(0, -2)
-                      .map((name, i) => `${name}=${cellIndices(0, 0)[i]}`)
-                      .join(", ")}`}
+                  {cachedOutsideQuery
+                    ? ` 所选位置 ${tokenIndex + 1} 已在历史缓存（P=${scenario.past}），当前查询张量仅含最新位置。`
+                    : tensor.shape.length > 2
+                      ? ` 固定轴：${tensor.symbols
+                          .slice(0, -2)
+                          .map((name, i) => `${name}=${cellIndices(0, 0)[i]}`)
+                          .join(", ")}`
+                      : ""}
                 </p>
                 <div className="demo-matrix-pages">
                   <label>
@@ -402,9 +430,11 @@ export default function DemoInspector({
                   · {formatBytes(tensorBytes(tensor))}
                 </p>
                 <div className="demo-cell-readout">
-                  {cell
-                    ? `坐标 [${cellIndices(cell[0], cell[1]).join(", ")}] · 行 ${cell[0]} · 列 ${cell[1]}`
-                    : "悬停或点选单元格"}
+                  {cachedOutsideQuery
+                    ? `所选位置 ${tokenIndex + 1} 来自历史缓存（P=${scenario.past}）`
+                    : cell
+                      ? `坐标 [${cellIndices(cell[0], cell[1]).join(", ")}] · 行 ${cell[0]} · 列 ${cell[1]}`
+                      : "悬停或点选单元格"}
                   <br />
                   {tensor?.role === "probabilities"
                     ? "注意力权重"
@@ -412,11 +442,13 @@ export default function DemoInspector({
                       ? "注意力分数"
                       : "激活值"}
                   ：
-                  {cell && cellValue(cell[0], cell[1]) !== null
-                    ? cellValue(cell[0], cell[1])!.toPrecision(6)
-                    : traceSource
-                      ? "此坐标未记录"
-                      : "未加载运行数据"}
+                  {cachedOutsideQuery
+                    ? "不在当前查询步张量中"
+                    : cell && cellValue(cell[0], cell[1]) !== null
+                      ? cellValue(cell[0], cell[1])!.toPrecision(6)
+                      : traceSource
+                        ? "此坐标未记录"
+                        : "未加载运行数据"}
                 </div>
                 <p className="demo-value-legend">
                   记录颜色：绿为正值，红为负值，浅灰为零，深灰为未记录；颜色不跨采样坐标插值。

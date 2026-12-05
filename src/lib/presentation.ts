@@ -105,6 +105,30 @@ export const stages: Record<View, Stage[]> = {
 };
 
 export const dimensionNames: Record<string, string> = {
+  Npool: "已完成的四位置索引池化组数",
+  Nvisual: "合并后视觉条件位置数",
+  Naudio: "降采样后音频条件位置数",
+  Ltap: "DeepStack 视觉特征注入层数",
+  THW: "多模态 RoPE 的时间 / 高度 / 宽度三轴",
+  "B×Npatch": "全批次时空 Patch 总数",
+  "C×Pt×P²": "输入通道 × 时间分组 × Patch 像素面积",
+  Fcodec: "语音编码帧数",
+  Ncode: "残差 / 标量量化码本数",
+  Ht: "Talker 语音解码隐藏维度",
+  Hw: "Code2Wav / 声学解码隐藏维度",
+  Nsamples: "输出音频波形采样点数",
+  Hd: "帧内深度解码器隐藏维度",
+  Vcode: "单个音频码本词表大小",
+  Dquant: "FSQ 反量化声学潜在维度",
+  Nfreq: "STFT 频谱频点数（n_fft / 2 + 1）",
+  Tspec: "展开后的短时频谱帧数",
+  Vimage: "图像生成离散视觉词表大小",
+  Nimage: "生成图像的离散视觉 token 数",
+  Hpx: "输出图像像素高度",
+  Wpx: "输出图像像素宽度",
+  "⌊T/r⌋": "按压缩比 r 向下取整的已完成全局压缩条目数",
+  "min(T,W)": "受滑动窗口 W 限制的有效保留长度",
+  r: "压缩分组步长 / 空间下采样倍率",
   "Rkv+Dr": "压缩 KV 与旋转 key 总宽度",
   "Nkv×Dv/2": "半宽 delayed value",
   Nsignal: "差分注意力信号头数",
@@ -259,7 +283,11 @@ export function modelStages(
         "ngram-hash",
         "engram-table",
       ]),
-      stage("门控注入", "engram-gate", ["engram-project", "engram-gate"]),
+      stage("门控注入", "engram-gate", [
+        "engram-project",
+        "engram-stream",
+        "engram-gate",
+      ]),
     ],
     dspark: [
       stage("主干到草稿", "draft-project", [
@@ -454,6 +482,7 @@ function catalogStages(
         "special-mixer",
       ]),
       stage("计算与状态", "attention-core", [
+        "lookahead-source","sparse-indexer",
         "kv-cache",
         "kv-expand",
         "attention-core",
